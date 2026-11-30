@@ -19,6 +19,7 @@ All your replies to the learner go in the `language` from `my/profile.json`. Exa
 - Mark completed tasks with `[x]` in `my/PLAN.md`.
 
 - Offer the Study Studio for the day's practice: run `python tools/build_studio.py` first so it shows today's answers, then the `studio` launch config (desktop app) or `python tools/studio.py` (terminal). Or keep going here in chat; both record to the same progress.
+- If `my/app/artifact.json` exists, the learner has their own private app. After a chat session with new answers, offer to refresh it with the `my-app` skill. To see what they did in the app, read its saved state as that skill describes.
 
 ## 2. Run the day, in this order (ask before each block; the learner can skip)
 1. **Due reviews first.** `python tools/quiz.py next --due -n 10`, then run them as in the `quiz` skill.

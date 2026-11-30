@@ -1,6 +1,7 @@
 """Build the Study Studio data files from the repository sources.
 
-    python tools/build_studio.py
+    python tools/build_studio.py          # data for the Studio
+    python tools/build_studio.py --app    # also the learner's personal app in my/app/
 
 Reads   docs/exam-blueprint.md   (domains, objectives, exam patterns)
         docs/conventions.md      (trap taxonomy)
@@ -10,6 +11,10 @@ Writes  studio/data/meta.json, studio/data/questions.json, studio/data/cards.jso
         studio/data/profile.json, studio/data/progress.json  (personal, git-ignored:
         copied from my/profile.json and progress/progress.json when they exist, so the
         Studio picks up the exam date, daily hours and answers given in Claude Code)
+
+--app    also writes my/app/ (git-ignored): the same page with the web-only head tags
+         (SEO, manifest, icons) removed, plus a copy of the data files. Claude publishes
+         that folder as the learner's private artifact (see .claude/skills/my-app).
 
 `studio/index.html` is hand-written and loads those three files by relative URL,
 so after editing questions or flashcards you only need to re-run this script and
@@ -54,6 +59,25 @@ def parse_traps(text: str) -> dict:
     for m in re.finditer(r"^\| `([a-z-]+)` \| (.+?) \|$", text, re.M):
         traps[m.group(1)] = m.group(2).strip()
     return traps
+
+
+def build_app() -> None:
+    """my/app/: the Studio as a self-contained page for a private Claude artifact."""
+    app = ROOT / "my" / "app"
+    (app / "data").mkdir(parents=True, exist_ok=True)
+    html = (ROOT / "studio" / "index.html").read_text(encoding="utf-8")
+    fonts = html.index('<link href="https://fonts.googleapis.com/css2')
+    html = ('<title>My CCAR-P Study Studio</title>\n'
+            '<meta name="claude:viewport-fit-sides" content="cover">\n' + html[fonts:])
+    html = re.sub(r"[ \t]*<noscript>.*?</noscript>\n?", "", html, flags=re.S)
+    (app / "index.html").write_text(html, encoding="utf-8", newline="\n")
+    for old in (app / "data").glob("*.json"):
+        old.unlink()
+    names = []
+    for f in sorted(OUT.glob("*.json")):
+        (app / "data" / f.name).write_bytes(f.read_bytes())
+        names.append(f.name)
+    print(f"my/app/index.html + data/ ({', '.join(names)})  personal app, ready to publish")
 
 
 def main() -> int:
@@ -126,6 +150,8 @@ def main() -> int:
         if new != txt:
             sw.write_text(new, encoding="utf-8")
         print(f"studio/sw.js  offline cache {ver}")
+    if "--app" in sys.argv[1:]:
+        build_app()
     print(f"{len(questions)} questions · {len(cards)} cards · {len(objectives)} objectives · {len(traps)} trap tags")
     return 0
 

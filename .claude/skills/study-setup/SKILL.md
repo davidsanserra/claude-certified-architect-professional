@@ -57,7 +57,7 @@ The Studio is the main place to study: a friendly page with today's plan, spaced
 - Run `python tools/build_studio.py`. It copies `my/profile.json` and `progress/progress.json` into `studio/data/`, so the Studio opens with their date, hours and diagnostic already in.
 - **Claude desktop app**: start the preview with launch config `studio` (`.claude/launch.json`). The page opens in the browser pane next to the chat.
 - **Terminal / CLI**: tell them to run `python tools/studio.py`. It builds, serves on http://localhost:8765 and opens their browser.
-- If an Artifact tool is available, offer to publish `studio/index.html` as their own private artifact (files `data/*.json`, capabilities `db`, `user`, `sample`). It then syncs across devices and grades Feynman answers with Claude.
+- **Their own app**: if an Artifact tool is available, offer to make their private app with the `my-app` skill. It publishes the Studio to their Claude account with their date, hours and diagnostic loaded, keeps progress in sync between phone and laptop, and grades Feynman answers with Claude.
 
 Other ways to study, in one line each:
 - **Here, with you**: "quiz me on today's focus", "explain D3.8 in <language>", "review my mistakes". Everything goes through `quiz.py record`, so the Studio sees it after the next `build_studio.py`.

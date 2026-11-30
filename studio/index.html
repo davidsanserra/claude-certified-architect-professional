@@ -277,9 +277,11 @@ function setSync(st) {
   if (st !== "offline") el.dataset.last = st;
   el.querySelector("span").textContent = st === "offline" ? "Offline · saved on this device" : st === "cloud" ? "Synced to your Claude account" : st === "retry" ? "Sync paused — saved on this device" : "Saved on this device";
 }
+const IN_ARTIFACT = !!(window.claude && window.claude.use); // published as a private Claude artifact
+function save() { try { localStorage.setItem(LS, JSON.stringify(S)); } catch {} }
 function touch() {
   S.updatedAt = Date.now();
-  try { localStorage.setItem(LS, JSON.stringify(S)); } catch {}
+  save();
   if (cloud.ref) { clearTimeout(cloud.timer); cloud.timer = setTimeout(flushCloud, 2000); }
 }
 function flushCloud() {
@@ -305,12 +307,16 @@ async function initCloud() {
     const remote = snap.exists ? snap.data() : null;
     if (remote && remote.v === 1 && (remote.updatedAt || 0) > (S.updatedAt || 0)) {
       S = Object.assign(fresh(), JSON.parse(JSON.stringify(remote)));
-      try { localStorage.setItem(LS, JSON.stringify(S)); } catch {}
-      setSync("cloud"); render();
-    } else if (S.updatedAt) flushCloud();
+      const seeded = applySeed();
+      save(); setSync("cloud"); render();
+      if (seeded) flushCloud();
+    } else if (S.updatedAt || S.importedN) flushCloud();
     else setSync("cloud");
   } catch (e) { setSync("local"); }
 }
+
+let DL = null;
+async function initDL() { try { DL = IN_ARTIFACT ? await claude.use("downloads") : null; } catch { DL = null; } }
 
 /* ---------- Claude (sample) ---------- */
 let AI = null;
@@ -883,6 +889,7 @@ const STANDALONE = () => matchMedia("(display-mode: standalone)").matches || nav
 const IN_FRAME = window.self !== window.top;
 function installControl() {
   if (STANDALONE()) return h("span", { class: "small muted" }, "Installed ✓ works offline");
+  if (IN_ARTIFACT) return h("span", { class: "small muted" }, "Your private app: open it from Claude on any device, progress follows your account. No signal? Use the public Studio, then Import here.");
   if (IN_FRAME) return h("span", { class: "small muted" }, "Open the Studio's own address to install it");
   if (INSTALL) return h("button", { class: "btn", type: "button", onclick: async () => { INSTALL.prompt(); await INSTALL.userChoice.catch(() => {}); INSTALL = null; render(); } }, "Install app");
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -908,7 +915,17 @@ function backupControl() {
   const msg = h("span", { class: "small muted" });
   const exp = h("button", { class: "btn", type: "button", onclick: async () => {
     const name = `ccarp-progress-${dayKey()}.json`;
-    const blob = new Blob([JSON.stringify({ app: "ccarp-studio", v: 1, exported: new Date().toISOString(), state: S })], { type: "application/json" });
+    const text = JSON.stringify({ app: "ccarp-studio", v: 1, exported: new Date().toISOString(), state: S });
+    if (IN_ARTIFACT) {
+      try { if (!DL) throw { code: "unavailable" }; await DL.save({ filename: name, data: text }); msg.textContent = "Saved " + name; }
+      catch (e) {
+        if (e && e.code === "declined") return;
+        try { await navigator.clipboard.writeText(text); msg.textContent = "Copied. Paste it into a .json file to import it elsewhere."; }
+        catch { msg.textContent = "Saving files isn't available in this view."; }
+      }
+      return;
+    }
+    const blob = new Blob([text], { type: "application/json" });
     const file = new File([blob], name, { type: "application/json" });
     try {
       if (navigator.canShare && navigator.canShare({ files: [file] }) && matchMedia("(pointer: coarse)").matches) { await navigator.share({ files: [file], title: "CCAR-P progress" }); msg.textContent = "Shared."; return; }
@@ -1283,7 +1300,7 @@ function selfCheck(obj) {
 /* answers given in Claude Code chat / the CLI (progress/progress.json) flow into the Studio */
 function importHistory(hist) {
   const done = S.importedN || 0;
-  if (hist.length <= done) return;
+  if (hist.length <= done) return false;
   for (const e of hist.slice(done)) {
     const q = QBY[e.id]; if (!q) continue;
     const r = S.q[q.id] || (S.q[q.id] = { n: 0, ok: 0 });
@@ -1295,7 +1312,22 @@ function importHistory(hist) {
     for (const t of e.traps || []) S.traps[t] = (S.traps[t] || 0) + 1;
     if (e.date) S.days[e.date] = (S.days[e.date] || 0) + 1;
   }
-  S.importedN = hist.length; touch();
+  S.importedN = hist.length; return true;
+}
+/* profile + answers shipped next to the page (data/profile.json, data/progress.json). Applying them
+   never bumps updatedAt, so a seed can't overwrite newer progress synced from another device. */
+let SEED = null;
+function applySeed() {
+  if (!SEED) return false;
+  const { prof, prog } = SEED; let ch = false;
+  if (prof) {
+    if (prof.exam_date && !S.settings.examDate) { S.settings.examDate = prof.exam_date; S.settings.guide = guideFor(prof.exam_date); ch = true; }
+    if (prof.hours_per_day && !S.settings.hours) { S.settings.hours = +prof.hours_per_day; ch = true; }
+    if (prof.plan_mode === "keep_date" && S.settings.allIn === undefined) { S.settings.allIn = { since: prof.updated || dayKey(), from: +prof.hours_before || +prof.hours_per_day }; ch = true; }
+  }
+  if (prog && Array.isArray(prog.history) && importHistory(prog.history)) ch = true;
+  if (ch) save();
+  return ch;
 }
 
 /* ---------- offline app (service worker) ---------- */
@@ -1313,19 +1345,14 @@ async function boot() {
     META = m; Q = q; CARDS = c; Q.forEach(x => QBY[x.id] = x);
     const opt = u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null);
     const [prof, prog] = await Promise.all([opt("data/profile.json"), opt("data/progress.json")]);
-    if (prof) {
-      if (prof.exam_date && !S.settings.examDate) { S.settings.examDate = prof.exam_date; S.settings.guide = guideFor(prof.exam_date); }
-      if (prof.hours_per_day && !S.settings.hours) S.settings.hours = +prof.hours_per_day;
-      if (prof.plan_mode === "keep_date" && S.settings.allIn === undefined) S.settings.allIn = { since: prof.updated || dayKey(), from: +prof.hours_before || +prof.hours_per_day };
-    }
-    if (prog && Array.isArray(prog.history)) importHistory(prog.history);
+    SEED = { prof, prog }; applySeed();
   } catch (e) {
     $("#main").replaceChildren(h("div", { class: "empty" }, h("b", null, "Couldn't load the study data."), "Run python tools/build_studio.py and publish studio/data/*.json next to this page."));
     return;
   }
   render();
   initCloud(); netState();
-  initAI();
+  initAI(); initDL();
 }
 boot();
 })();

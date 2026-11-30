@@ -7,6 +7,8 @@
       "Bash(python3 tools/make_plan.py:*)",
       "Bash(python tools/build_studio.py)",
       "Bash(python3 tools/build_studio.py)",
+      "Bash(python tools/build_studio.py --app)",
+      "Bash(python3 tools/build_studio.py --app)",
       "Bash(python tools/studio.py:*)",
       "Bash(python3 tools/studio.py:*)",
       "Edit(my/**)",

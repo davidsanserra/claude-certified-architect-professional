@@ -13,7 +13,7 @@
 ## Start studying in one minute
 
 - **In your browser or on your phone:** open the **[Study Studio](https://davidsanserra.github.io/claude-certified-architect-professional/)**. Set your exam date, take the 14-question diagnostic, and follow the daily plan. Install it (*Install app*, or Safari → Share → *Add to Home Screen*) and it works offline.
-- **With Claude Code as your coach:** download or clone this repo, open it in Claude Code and say hi. Claude asks your language, exam date and hours, runs the diagnostic, tells you whether your date is realistic, and coaches you every day.
+- **With Claude Code as your coach:** download or clone this repo, open it in Claude Code and say hi. Claude asks your language, exam date and hours, runs the diagnostic, tells you whether your date is realistic, and coaches you every day. Ask for **"make my app"** and it publishes your own private Study Studio to your Claude account, with your plan and progress already in it.
 
 ```bash
 git clone https://github.com/davidsanserra/claude-certified-architect-professional.git
@@ -106,6 +106,8 @@ The Study Studio is an interactive web app. Set your exam date and it builds an 
 
 **Phone, desktop and offline.** The Studio is an installable web app (PWA). Open it once while online, then install it: on Android or desktop Chrome/Edge use *Install app*, and on iPhone use Safari → Share → *Add to Home Screen*. After that it works with no connection, for example on the metro. Progress is saved on each device; use **Settings → Export / Import** to move it between your phone and your laptop. Import merges the two, so nothing is lost. Run it locally with `python tools/studio.py`. The public copy is served from GitHub Pages, so it installs on any phone.
 
+**Your own private app (with Claude Code).** Open the repo in Claude Code (desktop app or claude.ai/code) and say **"make my app"**. Claude builds the Studio with your exam date, daily hours and answers loaded and publishes it as a private artifact on your Claude account: only you can open it. Progress is saved to your account, so your phone and your laptop show the same thing, and Claude grades your Feynman explanations inside the app. Say "update my app" after studying in chat and it adds those answers. It needs a connection; for study with no signal, use the installed public Studio and move progress with Export / Import.
+
 ## Structure
 
 ```
@@ -124,11 +126,11 @@ tools/
   quiz.py               practice engine
   claude_helpers.py     client, models, cost, and usage
   build_notebooks.py    lab.py → lab.ipynb
-  build_studio.py       question_bank/ + flashcards/ → Study Studio web app
+  build_studio.py       question_bank/ + flashcards/ → Study Studio web app (--app: your private app in my/app/)
   make_plan.py          exam date → day-by-day plan (used by /study-setup)
   studio.py             build + serve the Study Studio locally
 studio/                 Study Studio web app (index.html + data/, installable and offline: manifest + sw.js)
-.claude/skills/         study-setup, today, quiz: coaching skills for Claude Code
+.claude/skills/         study-setup, today, quiz, my-app: coaching skills for Claude Code
 CLAUDE.md               how Claude coaches you in this repo
 my/                     your personal plan, profile, notes (git-ignored)
 ```

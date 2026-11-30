@@ -1,6 +1,8 @@
 # Contributing
 
-This repository is maintained by a single author and **does not accept outside contributions** (pull requests, issues or discussions are closed). That keeps the material consistent and reviewed end to end.
+This repository is maintained by a single author and **does not accept outside code contributions**: pull requests and issues are closed. That keeps the material consistent and reviewed end to end.
+
+**Questions, corrections or feedback?** Post in [Discussions](https://github.com/davidsanserra/claude-certified-architect-professional/discussions). Found a wrong answer or an outdated fact? Open a thread in *Q&A* with the question ID (for example `D3-006`) and the source.
 
 You are welcome to:
 - **Download it and study with it**: clone the repo, download the ZIP, or install the [Study Studio](https://davidsanserra.github.io/claude-certified-architect-professional/) on your phone or laptop.

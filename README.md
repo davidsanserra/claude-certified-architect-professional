@@ -150,6 +150,8 @@ The labs use the official `anthropic` SDK with `claude-opus-5-5` by default (Son
 
 ## License and contributions
 
-Licensed under [CC BY-NC-ND 4.0](LICENSE): you can download it, study with it and share it unchanged with credit. Commercial use and distributing modified versions are not allowed. This repository does not accept outside contributions; see [CONTRIBUTING.md](CONTRIBUTING.md).
+Licensed under [CC BY-NC-ND 4.0](LICENSE): you can download it, study with it and share it unchanged with credit. Commercial use and distributing modified versions are not allowed. This repository does not accept pull requests; see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+**Questions or feedback?** Use [Discussions](https://github.com/davidsanserra/claude-certified-architect-professional/discussions): ask about a question, report an error, or share how your exam went.
 
 *Claude and Claude Certified Architect are trademarks of Anthropic. This project is independent and unofficial.*

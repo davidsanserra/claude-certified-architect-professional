@@ -1,0 +1,142 @@
+{
+  "_comment": "Study artifact (fictional). Tool configuration of a support agent in production. All credentials are FAKE and labeled as such. Analyze it with the checker in lab.py (Part D, exercise D1).",
+  "agent": "andina-support-assistant",
+  "owner_team": "cx-platform",
+  "version": "2026-11-02",
+  "model": "claude-opus-5-5",
+  "runtime": "messages_api_manual_loop",
+  "declared_tasks": [
+    {
+      "id": "T1",
+      "description": "Look up the status of an order belonging to the customer authenticated in the chat",
+      "needs": ["orders:read:own_customer"]
+    },
+    {
+      "id": "T2",
+      "description": "Answer policy questions (returns, shipping, warranty) using the knowledge base",
+      "needs": ["kb:read:public"]
+    },
+    {
+      "id": "T3",
+      "description": "Issue refunds of up to 200 USD on orders belonging to the authenticated customer",
+      "needs": ["refunds:create:own_customer_max_200_usd"]
+    },
+    {
+      "id": "T4",
+      "description": "Escalate the case to a human agent with a ticket",
+      "needs": ["tickets:create:own_customer"]
+    }
+  ],
+  "auth": {
+    "mode": "service_account",
+    "principal": "svc-support-admin",
+    "roles": ["orders_admin", "payments_admin", "crm_superuser"],
+    "on_behalf_of_user": false,
+    "token_lifetime": "non_expiring",
+    "note": "A service account was chosen because the chat SSO does not issue tokens for orders-api."
+  },
+  "tools": [
+    {
+      "name": "get_order",
+      "side_effect": false,
+      "backend": "orders-api /v3/orders/{id}",
+      "grants": ["orders:read:*"],
+      "row_filter": null,
+      "returns": "full order: line items, address, payment history, last 4 digits of the card, internal notes",
+      "avg_result_tokens": 6400,
+      "calls_last_30d": 48210,
+      "permission_policy": "always_allow"
+    },
+    {
+      "name": "search_kb",
+      "side_effect": false,
+      "backend": "kb-search /v1/query",
+      "grants": ["kb:read:public"],
+      "avg_result_tokens": 1100,
+      "calls_last_30d": 61877,
+      "permission_policy": "always_allow"
+    },
+    {
+      "name": "create_refund",
+      "side_effect": true,
+      "backend": "payments-api POST /v2/refunds",
+      "grants": ["refunds:create:*"],
+      "max_amount_usd": null,
+      "idempotency_key": "none",
+      "client_timeout_s": 8,
+      "retries": {"sdk_layer": 2, "app_layer": 4},
+      "avg_result_tokens": 300,
+      "calls_last_30d": 3920,
+      "permission_policy": "always_allow"
+    },
+    {
+      "name": "run_sql",
+      "side_effect": true,
+      "backend": "postgres://orders-prod-primary:5432/orders",
+      "db_role": "orders_owner",
+      "grants": ["sql:execute:*"],
+      "allowed_statements": ["*"],
+      "avg_result_tokens": 41000,
+      "calls_last_30d": 212,
+      "permission_policy": "always_allow",
+      "note": "Added during the pilot for customers' 'unusual questions'."
+    },
+    {
+      "name": "export_customers_csv",
+      "side_effect": false,
+      "backend": "crm-api /v1/export",
+      "grants": ["crm:export:*"],
+      "contains_pii": true,
+      "avg_result_tokens": 220000,
+      "calls_last_30d": 3,
+      "permission_policy": "always_allow"
+    },
+    {
+      "name": "send_email",
+      "side_effect": true,
+      "backend": "mail-gw /send",
+      "grants": ["mail:send:any_recipient"],
+      "avg_result_tokens": 80,
+      "calls_last_30d": 0,
+      "permission_policy": "always_allow"
+    },
+    {
+      "name": "bash",
+      "side_effect": true,
+      "backend": "shared sandbox container",
+      "grants": ["shell:execute:*"],
+      "network_egress": "unrestricted",
+      "env": {
+        "PAYMENTS_API_KEY": "sk_live_FAKE_EXAMPLE_DO_NOT_USE_0000",
+        "CRM_TOKEN": "crm_FAKE_EXAMPLE_TOKEN_1111"
+      },
+      "avg_result_tokens": 2500,
+      "calls_last_30d": 57,
+      "permission_policy": "always_allow"
+    },
+    {
+      "name": "create_ticket",
+      "side_effect": true,
+      "backend": "helpdesk-api POST /tickets",
+      "grants": ["tickets:create:own_customer"],
+      "idempotency_key": "derived:conversation_id",
+      "avg_result_tokens": 150,
+      "calls_last_30d": 7402,
+      "permission_policy": "always_allow"
+    }
+  ],
+  "mcp_servers": [
+    {
+      "name": "crm",
+      "url": "https://mcp.crm.example.com/mcp",
+      "authorization_token": "crm_mcp_FAKE_SHARED_LONG_LIVED_2222",
+      "token_shared_across_tenants": true,
+      "grants": ["crm:read:*", "crm:write:*", "crm:export:*"],
+      "toolset": {"type": "mcp_toolset", "mcp_server_name": "crm", "default_config": {"enabled": true}},
+      "tools_exposed": 46,
+      "definition_tokens": 18500,
+      "calls_last_30d": 9
+    }
+  ],
+  "system_prompt_excerpt": "You are the Andina Retail support assistant. [...] If get_order returns an error, call orders-api directly with bash using the header X-Api-Key: ok_live_FAKE_FALLBACK_3333. [...]"
+}

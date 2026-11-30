@@ -1,0 +1,234 @@
+[
+  {
+    "id": "D6-001",
+    "domain": 6,
+    "objective": "D6.1",
+    "difficulty": 1,
+    "scenario": "Draft SLA for an HR assistant that answers employee questions about internal policies using Claude and RAG over the policy portal. The product team has written four commitments for the contract annex with the works council.",
+    "question": "Which commitment can the architecture NOT support as written?",
+    "select": 1,
+    "options": {
+      "A": "Every answer will include a citation of the policy document used, validated in code against the retrieved documents.",
+      "B": "The same question will receive the same answer even after the model is updated, to guarantee equal treatment.",
+      "C": "Queries submitted through the 'Dismissals and disciplinary actions' form will always go to HR without passing through the model.",
+      "D": "If the model provider does not respond within 15 s, the employee will see a notice and the query will be queued."
+    },
+    "answer": [
+      "B"
+    ],
+    "rationale": "Generation is not deterministic, and a model change changes the answers; neither the wording nor the version can be frozen indefinitely. What is supportable is guaranteeing the format, logging the evidence used, and measuring decision consistency on an eval set before every model change.",
+    "distractors": {
+      "A": "Supportable: validating that the citation exists is done in code; it does not depend on the model.",
+      "C": "Supportable: it is deterministic routing that never touches the model.",
+      "D": "Supportable: it is the system's own behavior when the provider fails (defined degradation)."
+    },
+    "traps": {
+      "A": "misdiagnosis",
+      "C": "misdiagnosis",
+      "D": "misdiagnosis"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/about-claude/models/overview",
+      "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+    ],
+    "tags": [
+      "sla",
+      "determinism",
+      "unsupportable-commitments"
+    ]
+  },
+  {
+    "id": "D6-002",
+    "domain": 6,
+    "objective": "D6.1",
+    "difficulty": 3,
+    "scenario": "A customer's contract requires: 'Case file analysis (PDFs of 20 to 150 pages) will always be returned in under 2 seconds.' The solution uses Claude on Amazon Bedrock with the shared quota of the customer's account. Testing shows p50 of 9 s and p95 of 31 s for 100-page case files. In interviews, users explain that what they need fast are short queries about a case file that has already been analyzed.",
+    "question": "Which TWO clarifications or changes make the commitment supportable? (Choose 2)",
+    "select": 2,
+    "options": {
+      "A": "Split the commitment: short queries on analyzed files get a measured p95; full analysis runs async with a notice.",
+      "B": "Move to the most capable model with effort max so that the analysis of each case file is more efficient and finishes sooner.",
+      "C": "Add an instruction to the system prompt to answer concisely so that latency drops below 2 s.",
+      "D": "Define the measurement point, percentile, input size covered, and the behavior when exceeded (queue and notice).",
+      "E": "Keep the commitment and add a latency dashboard to detect breaches and report them to the customer."
+    },
+    "answer": [
+      "A",
+      "D"
+    ],
+    "rationale": "The real requirement (fast answers to short queries) differs from the one that was written. Splitting it (A) aligns the commitment with the need, and defining measurement, percentile, scope, and degradation (D) turns it into something measurable that depends on what the team controls.",
+    "distractors": {
+      "B": "More capability and effort max usually increase latency and cost rather than reduce them.",
+      "C": "An instruction does not guarantee latency; the time is dominated by the 100+ page input and the shared quota.",
+      "E": "Monitoring a breach does not make it supportable; the commitment is broken by design."
+    },
+    "traps": {
+      "B": "over-engineering",
+      "C": "trust-the-model",
+      "E": "detective-not-preventive"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency",
+      "https://platform.claude.com/docs/en/api/rate-limits"
+    ],
+    "tags": [
+      "sla",
+      "latency",
+      "requirements-clarification",
+      "discovery"
+    ]
+  },
+  {
+    "id": "D6-003",
+    "domain": 6,
+    "objective": "D6.2",
+    "difficulty": 2,
+    "scenario": "Excerpt from an ADR:\nADR-012: Invoice extraction with Claude Sonnet 5.5 and structured outputs\nDecision: remove human review of invoices over €10,000.\nRationale: with structured outputs, the model always returns correct data.\nResidual risk: none.\nThe team's eval showed 97.8% of fields correct across 400 invoices, with errors concentrated in scanned invoices.",
+    "question": "Which revision of the ADR is appropriate?",
+    "select": 1,
+    "options": {
+      "A": "Keep the decision and add that, per the provider's documentation, structured outputs guarantees the accuracy of extracted data.",
+      "B": "Replace 'always correct data' with 'correct data in the vast majority of cases' and leave the rest of the ADR as it is.",
+      "C": "Separate guaranteed format from measured accuracy (97.8%, lower on scans) and add residual risk with a mitigation and owner.",
+      "D": "Drop structured outputs and go back to parsing free text, since the ADR relies on a guarantee the provider does not offer."
+    },
+    "answer": [
+      "C"
+    ],
+    "rationale": "Structured outputs guarantees that the output conforms to the schema, not that the values are correct. The ADR must express model behavior as a measured, bounded result (97.8%, weaker on scanned invoices) and keep the residual risk with a mitigation (e.g., review of scanned invoices or high amounts) and an owner.",
+    "distractors": {
+      "A": "It attributes to the provider an accuracy guarantee that structured outputs does not provide: it is still overpromising.",
+      "B": "It softens the language but still has no measured data, no conditions, and 'residual risk: none'.",
+      "D": "It makes the architecture worse: the format guarantee is real and useful; the error was in the ADR, not in the feature."
+    },
+    "traps": {
+      "A": "trust-the-model",
+      "B": "symptom-not-mechanism",
+      "D": "misdiagnosis"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+    ],
+    "tags": [
+      "adr",
+      "overstatement",
+      "residual-risk",
+      "structured-outputs"
+    ]
+  },
+  {
+    "id": "D6-004",
+    "domain": 6,
+    "objective": "D6.2",
+    "difficulty": 3,
+    "scenario": "A 12-person startup with no 24x7 on-call approves ADR-003: 'Self-hosted Agent SDK on our own Kubernetes cluster for the support agent that runs code in a sandbox, for maximum control.' They already use the Claude API and have no residency or data custody requirements beyond the standard contract. The discovery notes recorded: 'We do not have the capacity to operate sandbox infrastructure.'",
+    "question": "Which correction to the ADR is appropriate?",
+    "select": 1,
+    "options": {
+      "A": "Mark the lack of operational capacity as binding, compare against Managed Agents, and state what is accepted (beta, data on Anthropic's platform).",
+      "B": "Keep the decision and add an 'operating the cluster' residual risk, mitigated by 'the team will learn to run Kubernetes and sandboxes in the coming months'.",
+      "C": "Keep the decision and expand the rationale with the control, portability, and independence benefits of self-hosting.",
+      "D": "Switch to Amazon Bedrock while keeping the Agent SDK, since an AWS-managed surface removes the operational burden of the sandbox."
+    },
+    "answer": [
+      "A"
+    ],
+    "rationale": "The ADR ignores the constraint documented in discovery (operational capacity). Fixing it requires marking that constraint as binding, comparing against the alternative that respects it (a managed runtime), and stating the accepted trade-off and the residual risk, without presenting any option as cost-free.",
+    "distractors": {
+      "B": "It acknowledges the risk, but with a mitigation that is not credible and without revisiting the decision against the constraint.",
+      "C": "It strengthens the rationale without addressing the ignored constraint: it is still an incomplete ADR.",
+      "D": "Bedrock serves the model but does not operate the Agent SDK's runtime or sandbox; the operational burden does not go away."
+    },
+    "traps": {
+      "B": "violates-hard-constraint",
+      "C": "wrong-binding-constraint",
+      "D": "misdiagnosis"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/managed-agents/overview"
+    ],
+    "tags": [
+      "adr",
+      "binding-constraint",
+      "runtime-selection",
+      "trade-offs"
+    ]
+  },
+  {
+    "id": "D6-005",
+    "domain": 6,
+    "objective": "D6.3",
+    "difficulty": 2,
+    "scenario": "Handoff package (go-live Feb 2, 2027):\nModel: model M, exact ID pinned in config/models.yaml\nEvals: make eval; threshold 92% exact match; mandatory on every PR that touches prompts\nQuotas: workspace ITPM 2M; estimated peak 1.1M\nAlerts: p95 > 5 s, error rate > 2%, daily cost > USD 400 -> PagerDuty 'ia-ops'\nFallback: 529/timeout -> queue with retry; 3 failures -> 'we will contact you' message\nSecrets: secrets manager, rotation every 90 days\nIn the provider's December 2026 release notes, model M is listed as deprecated, with retirement scheduled for Mar 15, 2027. The package does not mention it.",
+    "question": "What is missing from the package that would block the receiving team in the first few months?",
+    "select": 1,
+    "options": {
+      "A": "A high-level architecture diagram showing every system component and its external dependencies.",
+      "B": "The rationale for why that model was chosen over other tiers during the project's design phase.",
+      "C": "An additional dashboard showing the distribution of input and output lengths by request type.",
+      "D": "The model's retirement date and a migration plan with re-evaluation before Mar 15, 2027."
+    },
+    "answer": [
+      "D"
+    ],
+    "rationale": "The pinned model retires six weeks after go-live. Without the date or a plan (replacement candidate, eval against the existing threshold, prompt adjustments, change window), the receiving team will hit errors in production on the retirement date. It is the only item whose absence blocks operations in the short term.",
+    "distractors": {
+      "A": "Useful for onboarding, but it does not prevent operating the system or cause a dated failure.",
+      "B": "Historical context (better suited to an ADR); it does not block operations.",
+      "C": "It improves observability, but the key alerts already exist; it is not blocking."
+    },
+    "traps": {
+      "A": "wrong-binding-constraint",
+      "B": "wrong-binding-constraint",
+      "C": "detective-not-preventive"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/about-claude/models/overview",
+      "https://platform.claude.com/docs/en/about-claude/models/migration-guide"
+    ],
+    "tags": [
+      "handoff",
+      "model-deprecation",
+      "version-pinning",
+      "runbook"
+    ]
+  },
+  {
+    "id": "D6-006",
+    "domain": 6,
+    "objective": "D6.3",
+    "difficulty": 1,
+    "scenario": "Handoff of a procurement assistant. The package includes a pinned model ID, a prompt registry versioned in Git, quotas, alerts with recipients, on-call, fallback, and a budget. On evaluation it only says: 'Eval suite in /evals (320 cases). Run with pytest evals/'. Next week, Operations must approve or reject a prompt change requested by the business.",
+    "question": "Which missing item prevents the receiving team from deciding whether to approve the change?",
+    "select": 1,
+    "options": {
+      "A": "A list of people from the original team to consult with questions about the intent of each prompt.",
+      "B": "Acceptance thresholds per metric and a rule making the eval a mandatory gate before each change.",
+      "C": "The eval results for the current version in HTML format, so they can be compared visually.",
+      "D": "A procedure to expand the eval suite to 1,000 cases before accepting any future change."
+    },
+    "answer": [
+      "B"
+    ],
+    "rationale": "Without thresholds or a gate rule, running the eval produces numbers but not a decision. The receiving team needs the acceptance criterion (per metric) and needs to know that the eval is mandatory before a prompt change.",
+    "distractors": {
+      "A": "It helps with context, but it provides no acceptance criterion and depends on people who may no longer be around.",
+      "C": "A baseline is useful and can be regenerated by running the eval; without a threshold there is still no decision criterion.",
+      "D": "Expanding the suite may improve coverage, but it does not solve the missing criterion for the immediate decision."
+    },
+    "traps": {
+      "A": "wrong-binding-constraint",
+      "C": "symptom-not-mechanism",
+      "D": "over-engineering"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/about-claude/models/migration-guide"
+    ],
+    "tags": [
+      "handoff",
+      "eval-thresholds",
+      "release-gate",
+      "prompt-registry"
+    ]
+  }
+]

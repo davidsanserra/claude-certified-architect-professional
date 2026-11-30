@@ -1,0 +1,64 @@
+# Builds the Study Studio from question_bank/ + flashcards/ and deploys studio/ to GitHub Pages.
+# Hardened: runs only on main (or by hand), read-only token except for the Pages deploy,
+# actions pinned to full commit SHAs, no secrets used, one deploy at a time.
+name: Deploy Study Studio
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "studio/**"
+      - "question_bank/**"
+      - "flashcards/**"
+      - "docs/exam-blueprint.md"
+      - "docs/conventions.md"
+      - "tools/build_studio.py"
+      - "tools/quiz.py"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Validate question bank and flashcards
+        run: python tools/quiz.py validate
+      - name: Build Studio data
+        run: python tools/build_studio.py
+      - name: Make sure no personal files ship
+        run: |
+          rm -f studio/data/profile.json studio/data/progress.json
+          test ! -e studio/data/profile.json && test ! -e studio/data/progress.json
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: studio
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

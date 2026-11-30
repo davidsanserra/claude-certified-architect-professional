@@ -1,0 +1,467 @@
+[
+  {
+    "id": "D1-001",
+    "domain": 1,
+    "objective": "D1.1",
+    "difficulty": 2,
+    "scenario": "An electronics marketplace receives 3,000 return requests per day (average value €80, maximum €2,500). Process steps: (1) read the request and photos; (2) classify the reason; (3) generate the return shipping label, which can be voided at no cost within 24 hours; (4) issue the refund to the card, which is irreversible once issued; (5) flag the customer for 'return abuse', which blocks future purchases and, under internal policy, must be decided by a designated fraud analyst.",
+    "question": "Which split of work between Claude and humans is most appropriate?",
+    "select": 1,
+    "options": {
+      "A": "Claude runs steps 1-3; refunds are automatic only up to €150 when the rules pass, otherwise a person approves; the analyst decides the flag using Claude's case file.",
+      "B": "Claude runs steps 1-4 with no amount limit and proposes and applies the abuse flag; the fraud analyst reviews a weekly 5% sample of applied flags to correct errors.",
+      "C": "A person reviews every request before step 1 and decides each case; Claude only drafts the final customer email after the person has manually approved the full return.",
+      "D": "Claude runs steps 1-5; the system prompt tells it not to refund large amounts or flag abuse without clear evidence, and every action is logged for later audit."
+    },
+    "answer": [
+      "A"
+    ],
+    "rationale": "Steps 1-3 are reversible or have no external effect, so they flow through Claude. The refund is irreversible: it is automated only inside a deterministic boundary (amount and rules), and everything else passes through a human gate before the effect. The abuse flag carries named accountability (a designated analyst): Claude assists with evidence, and the person decides.",
+    "distractors": {
+      "B": "It fully delegates a step with named accountability and reviews, after the fact, an effect that has already blocked purchases; the irreversible refund has no amount boundary.",
+      "C": "Over-gating: it puts the human in front of reversible, low-impact steps, destroying the value without reducing the real risk, which lies in the refund and the flag.",
+      "D": "Control over the irreversible steps depends on an instruction to the model (non-deterministic), and the log only lets you detect the error after it has happened."
+    },
+    "traps": {
+      "B": "detective-not-preventive",
+      "C": "over-engineering",
+      "D": "trust-the-model"
+    },
+    "refs": [
+      "https://www.anthropic.com/engineering/building-effective-agents"
+    ],
+    "tags": [
+      "delegation",
+      "reversibility",
+      "accountability",
+      "human-in-the-loop"
+    ]
+  },
+  {
+    "id": "D1-002",
+    "domain": 1,
+    "objective": "D1.1",
+    "difficulty": 3,
+    "scenario": "A bank runs an IT operations agent with these tools: restart pods in staging, scale replicas in production (reversible, with autoscaling), rotate production DB credentials (drops active connections and requires a maintenance window), delete snapshots older than 90 days (irreversible), and open tickets. Today every action requires human approval in Slack: the on-call engineer receives 220 requests per day and approves 99% of them in under 10 seconds. Last month, the deletion of a snapshot under legal hold was approved.",
+    "question": "Which TWO changes improve risk control without slowing down reversible actions? (Choose 2)",
+    "select": 2,
+    "options": {
+      "A": "Keep human approval for every action and add a prominent red warning to the Slack message whenever the action affects production.",
+      "B": "Run reversible, auditable actions (staging restarts, replica scaling, tickets) without approval, with logging and rollback.",
+      "C": "Replace human approval with a second Claude call that validates each action the agent proposes before it is executed.",
+      "D": "Add to the agent's system prompt a requirement to check for a legal hold before proposing the deletion of any snapshot.",
+      "E": "Before any deletion, a deterministic check blocks snapshots with a legal-hold tag, and the approval shows that evidence."
+    },
+    "answer": [
+      "B",
+      "E"
+    ],
+    "rationale": "The problem is rubber-stamping: too many approvals without context. Removing the gate from reversible actions (B) cuts the volume so the human can pay attention where it matters, and a deterministic control before the irreversible effect (E) closes the specific path of the incident and gives the approver evidence.",
+    "distractors": {
+      "A": "It does not reduce the 220 approvals per day or surface the legal-hold information; the human will keep approving in seconds.",
+      "C": "An LLM validator is not a deterministic control over an irreversible action, and it removes human accountability where it is actually needed.",
+      "D": "It depends on the model following an instruction; it does not prevent the deletion if the check fails or is skipped."
+    },
+    "traps": {
+      "A": "symptom-not-mechanism",
+      "C": "trust-the-model",
+      "D": "trust-the-model"
+    },
+    "refs": [
+      "https://www.anthropic.com/engineering/building-effective-agents"
+    ],
+    "tags": [
+      "delegation",
+      "rubber-stamping",
+      "irreversible-actions",
+      "deterministic-controls"
+    ]
+  },
+  {
+    "id": "D1-003",
+    "domain": 1,
+    "objective": "D1.2",
+    "difficulty": 2,
+    "scenario": "Three services share the Claude API workspace 'prod' and a single API key:\n- support-chat: 40 RPM on average, 160 RPM peak, ~6k input tokens per request (09:00-18:00)\n- nightly-summarizer: 900 RPM between 02:00 and 04:00, ~20k input tokens\n- email-classifier: a constant 300 RPM, 24 hours a day\nThe workspace limits (ITPM) were sized for the current peak + 15%. Marketing is launching a campaign that will multiply support-chat traffic by 5 during business hours for two weeks.",
+    "question": "Which component will fail first during the campaign, and why?",
+    "select": 1,
+    "options": {
+      "A": "The support-chat context window, because the longer conversations during the campaign will exceed the model's limit.",
+      "B": "The nightly summarizer, because its 900 RPM is already close to the limit and the campaign will push it over.",
+      "C": "The shared workspace quota (ITPM): the chat's 5× daytime peak adds to the classifier, and both get 429s.",
+      "D": "Model quality, because with more volume the chat answers will degrade and human escalations will rise."
+    },
+    "answer": [
+      "C"
+    ],
+    "rationale": "The shared, fixed-limit resource on the critical path is the workspace quota. The chat's 5× daytime peak coincides with the classifier's constant traffic and exceeds the 15% headroom; both services receive 429s because they share the workspace and the key. The right response: separate workspaces/limits per service, priority queues, and a quota increase request.",
+    "distractors": {
+      "A": "Volume does not lengthen individual conversations; the context size per request does not change with the campaign.",
+      "B": "The summarizer runs overnight and does not overlap with the campaign's daytime peak.",
+      "D": "Volume does not degrade the quality of each answer; the failure under load is throughput/quota, not the model."
+    },
+    "traps": {
+      "A": "misdiagnosis",
+      "B": "misdiagnosis",
+      "D": "misdiagnosis"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/api/rate-limits"
+    ],
+    "tags": [
+      "rate-limits",
+      "capacity",
+      "shared-quota",
+      "e2e-evaluation"
+    ]
+  },
+  {
+    "id": "D1-004",
+    "domain": 1,
+    "objective": "D1.2",
+    "difficulty": 3,
+    "scenario": "A B2B legal SaaS runs a multi-tenant RAG assistant:\n1. Authenticated user (tenant_id in the JWT)\n2. Top-20 vector search over a single index shared by 300 customers\n3. Prompt: 'Use only documents from tenant {tenant_id}' + the 20 retrieved chunks\n4. Answer with citations\n5. Thumbs-up/thumbs-down feedback stored without tenant_id\nNext quarter, each customer will be able to invite external users (counterparties, outside experts) with a lower trust level.",
+    "question": "Which point in the architecture fails first as user trust decreases, and which change fixes it?",
+    "select": 1,
+    "options": {
+      "A": "Step 4: citations can be fabricated; validate in code that every citation exists in the retrieved chunks.",
+      "B": "Step 5: feedback without tenant_id blocks index improvements; add tenant_id to every feedback record.",
+      "C": "Step 1: guests may share credentials; require MFA for all of each customer's external users.",
+      "D": "Steps 2-3: isolation depends on the prompt; filter by tenant_id in the index query itself."
+    },
+    "answer": [
+      "D"
+    ],
+    "rationale": "Cross-tenant access control is delegated to the model: other customers' chunks already enter the context, and a less trusted user can extract them with prompt injection or targeted questions. The fix is architectural: the tenant filter (and the guest's permissions) is applied at retrieval, so other tenants' content never reaches the context.",
+    "distractors": {
+      "A": "Validating citations improves groundedness, but it does not prevent disclosure of another tenant's content that is already in the context.",
+      "B": "This is a feedback/observability gap, not the first access-control failure point.",
+      "C": "MFA hardens authentication, but a legitimately authenticated guest can still reach other tenants' data."
+    },
+    "traps": {
+      "A": "misdiagnosis",
+      "B": "misdiagnosis",
+      "C": "misdiagnosis"
+    },
+    "refs": [
+      "https://www.anthropic.com/engineering/building-effective-agents"
+    ],
+    "tags": [
+      "access-control",
+      "multi-tenant",
+      "rag",
+      "e2e-evaluation"
+    ]
+  },
+  {
+    "id": "D1-005",
+    "domain": 1,
+    "objective": "D1.3",
+    "difficulty": 1,
+    "scenario": "An electric utility receives 25,000 emails per month, each of which must go to one of 5 queues (billing, outages, new service, cancellations, other) together with the extracted contract number. The steps are always the same, auditors require every routing decision to be explainable, and median latency must be < 5 s. The team proposes a multi-agent system with a planner agent.",
+    "question": "Which architectural pattern is appropriate?",
+    "select": 1,
+    "options": {
+      "A": "An autonomous agent with CRM tools that decides, for each email, which steps to run and in what order.",
+      "B": "A routing workflow: one call with structured output (queue + contract number), with queuing in code.",
+      "C": "A multi-agent system with an orchestrator and a specialized subagent for each of the five queues.",
+      "D": "An agent with one Skill per queue that loads each department's procedure on demand before deciding."
+    },
+    "answer": [
+      "B"
+    ],
+    "rationale": "The path is predictable and repetitive: an augmented LLM inside a routing workflow is enough. A single call with structured output meets the latency target, the decision is recorded in an auditable schema, and the queuing logic lives in code.",
+    "distractors": {
+      "A": "Unnecessary autonomy: it adds cost, variable latency, and less auditability for a fixed-step flow.",
+      "C": "It multiplies calls and handoff boundaries for what is a single classification.",
+      "D": "Skills help reuse complex procedures; here there is no procedure to load, and it is still an unnecessary agent."
+    },
+    "traps": {
+      "A": "over-engineering",
+      "C": "over-engineering",
+      "D": "over-engineering"
+    },
+    "refs": [
+      "https://www.anthropic.com/engineering/building-effective-agents",
+      "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+    ],
+    "tags": [
+      "pattern-selection",
+      "workflow",
+      "routing",
+      "augmented-llm"
+    ]
+  },
+  {
+    "id": "D1-006",
+    "domain": 1,
+    "objective": "D1.3",
+    "difficulty": 3,
+    "scenario": "At a financial group, 7 teams use Claude (Claude API and Claude Code). Each one has copied a different version of the 'risk report writing procedure' (40 pages, with templates and a figure-validation script) into its system prompt. Compliance has found 3 contradictory versions. Requirements: a single version reviewed by Compliance, auditable changes, and no paying for the procedure's tokens on calls that do not need it.",
+    "question": "Which approach best meets the requirements?",
+    "select": 1,
+    "options": {
+      "A": "Package the procedure, templates, and script as a versioned Skill, reviewed by Compliance and loaded on demand.",
+      "B": "Publish the procedure on the internal wiki and have each system prompt tell the model to web-fetch it at the start of every task.",
+      "C": "Create a 'risk writer' subagent with the full procedure in its system prompt and have every team delegate report writing to it.",
+      "D": "Merge the 7 teams' system prompts into one 45-page prompt with the procedure at the top, to take advantage of prefix caching."
+    },
+    "answer": [
+      "A"
+    ],
+    "rationale": "Skills are the reusable packaging pattern: a single versioned artifact (governance and auditable changes) that includes instructions, templates, and scripts, loaded through progressive disclosure (only the description is always in context). ⚠️ Verify in the docs that Skills are available on the surface each team uses.",
+    "distractors": {
+      "B": "It depends on the model deciding to consult the wiki, exposes an external source as unversioned content, and does not package the script.",
+      "C": "It centralizes the version, but it forces all writing to be delegated to another agent that lacks the team's context, and it loads the full 40 pages on every invocation.",
+      "D": "It pays for the procedure on every call (even if cached) and mixes the needs of 7 different teams into one monolithic prompt."
+    },
+    "traps": {
+      "B": "trust-the-model",
+      "C": "over-engineering",
+      "D": "violates-hard-constraint"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview"
+    ],
+    "tags": [
+      "skills",
+      "pattern-selection",
+      "governance",
+      "progressive-disclosure"
+    ]
+  },
+  {
+    "id": "D1-007",
+    "domain": 1,
+    "objective": "D1.4",
+    "difficulty": 2,
+    "scenario": "Trace from a vendor due-diligence orchestrator:\n[orch] plan: verify vendor X against 4 sources (company registry, sanctions, press, litigation)\n[sub-1 registry]   -> 'Company active since 2011, no issues.'\n[sub-2 sanctions]  -> 'Does not appear on the lists checked.'\n[sub-3 press]      -> ERROR timeout after 3 retries (news_search tool)\n[sub-4 litigation] -> 'I could not access the litigation database; there appears to be no relevant litigation.'\n[orch] synthesis: 'All 4 sources confirm that vendor X presents no risks. Recommendation: approve.'",
+    "question": "What is the main decomposition failure, and which change fixes it?",
+    "select": 1,
+    "options": {
+      "A": "The press subagent gives up too early; raise news_search retries from 3 to 10, with exponential backoff and jitter.",
+      "B": "The orchestrator uses an underpowered model; move it to the top tier so it writes more cautious and nuanced syntheses.",
+      "C": "Synthesis turns errors and gaps into confirmations; return a status per source and block 'approve' unless all are ok.",
+      "D": "There are too many subagents; merge the four sources into a single agent that queries them one by one, in order."
+    },
+    "answer": [
+      "C"
+    ],
+    "rationale": "The failure is in result synthesis: an error (sub-3) and an 'I could not access' (sub-4) are summarized as 'confirm'. The fix is the handoff contract (per-source status: ok / error / no_data, with evidence) and a deterministic rule that prevents recommending approval when any source is unverified.",
+    "distractors": {
+      "A": "More retries may reduce timeouts, but the synthesis would still treat any future failure as a confirmation.",
+      "B": "A bigger model with the same free-text handoff does not guarantee it will distinguish 'not found' from 'not checked'.",
+      "D": "It does not fix the synthesis and loses parallelism and per-source context isolation."
+    },
+    "traps": {
+      "A": "symptom-not-mechanism",
+      "B": "misdiagnosis",
+      "D": "misdiagnosis"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/managed-agents/multiagent-orchestration",
+      "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+    ],
+    "tags": [
+      "orchestrator-subagent",
+      "result-synthesis",
+      "structured-handoff",
+      "error-recovery"
+    ]
+  },
+  {
+    "id": "D1-008",
+    "domain": 1,
+    "objective": "D1.4",
+    "difficulty": 2,
+    "scenario": "A B2B onboarding orchestrator launches three subagents in parallel: 'contracts' (generates the contract and records it in the CRM), 'billing' (creates the account in the ERP and updates the CRM), and 'welcome' (sends the email and updates the CRM). In production, 12% of customers have duplicate CRM records and 3% received two welcome emails. The duplicates appear when the orchestrator retries the entire task after any subagent times out.",
+    "question": "Which change addresses the root cause?",
+    "select": 1,
+    "options": {
+      "A": "Instruct each subagent to check whether the record already exists in the CRM before creating or updating it.",
+      "B": "Run the three subagents sequentially instead of in parallel so that they do not compete for the CRM.",
+      "C": "Increase the orchestrator's timeout so that it does not retry while subagents are still working in the background.",
+      "D": "Retry only the failed subtask, with idempotency keys on writes and a single owner of CRM writes."
+    },
+    "answer": [
+      "D"
+    ],
+    "rationale": "There are two decomposition failures: overlapping task boundaries (three subagents write to the CRM) and error recovery at the whole-task level. Retrying only the subtask, with idempotent side effects and a single owner of writes, eliminates duplicates even when timeouts occur.",
+    "distractors": {
+      "A": "A non-deterministic control with a race condition between parallel subagents; it does not prevent the duplicate email.",
+      "B": "It reduces concurrency, but retrying the whole task still repeats side effects that already happened.",
+      "C": "It reduces how often retries happen, but any real timeout will still cause duplicate side effects."
+    },
+    "traps": {
+      "A": "trust-the-model",
+      "B": "symptom-not-mechanism",
+      "C": "symptom-not-mechanism"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/managed-agents/multiagent-orchestration"
+    ],
+    "tags": [
+      "orchestrator-subagent",
+      "task-boundaries",
+      "idempotency",
+      "retries"
+    ]
+  },
+  {
+    "id": "D1-009",
+    "domain": 1,
+    "objective": "D1.5",
+    "difficulty": 2,
+    "scenario": "A publisher is digitizing its archive: 300,000 articles to classify into a 40-topic taxonomy, with entity extraction. Deadline: 3 weeks. Maximum budget: USD 2,500. They use the Claude API. Eval (500 articles, acceptance threshold 92%): Haiku 5.5 93%, Sonnet 5.5 95%, Opus 5.5 96%. Estimated cost with standard synchronous calls: Haiku USD 300, Sonnet USD 6,000, Opus USD 12,000. There is no immediacy requirement.",
+    "question": "Which option maximizes value under the constraints?",
+    "select": 1,
+    "options": {
+      "A": "Opus 5.5 via Message Batches, because it is the most accurate and the batch discount brings it close to the budget.",
+      "B": "Haiku 5.5 via Message Batches: it clears the threshold and leaves budget headroom for human sampling.",
+      "C": "Synchronous Sonnet 5.5 with prompt caching of the taxonomy, as a balance between accuracy and project cost.",
+      "D": "Haiku 5.5 to classify and Opus 5.5 to extract entities from every article, combining both tiers."
+    },
+    "answer": [
+      "B"
+    ],
+    "rationale": "The binding constraint is the budget; quality only needs to clear the threshold. Haiku passes the eval and, processed in batches (there is no immediacy requirement), costs a fraction of the ceiling; the headroom goes into sampled review, which does add value. Paying for accuracy above the threshold does not improve the defined business outcome.",
+    "distractors": {
+      "A": "Even with the batch discount, Opus is a multiple of the budget; the extra accuracy was not a requirement.",
+      "C": "Caching only discounts the prefix; the cost is dominated by the articles and the output, and it stays far above USD 2,500.",
+      "D": "Running every article through Opus for entities breaks the budget, and the eval does not show Haiku failing on that part."
+    },
+    "traps": {
+      "A": "wrong-binding-constraint",
+      "C": "violates-hard-constraint",
+      "D": "violates-hard-constraint"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/build-with-claude/batch-processing",
+      "https://platform.claude.com/docs/en/about-claude/pricing"
+    ],
+    "tags": [
+      "value",
+      "cost-ceiling",
+      "batch",
+      "model-tier"
+    ]
+  },
+  {
+    "id": "D1-010",
+    "domain": 1,
+    "objective": "D1.5",
+    "difficulty": 3,
+    "scenario": "A contact center wants to reduce average handle time (AHT) with an assistant that suggests replies to the human agent while they are talking to the customer. Business requirement: the suggestion must appear with p95 < 2.5 s; if it arrives later, the agent does not use it and its value is zero. Quality eval (threshold: 85% acceptable suggestions) and measured latency:\n- Opus 5.5, effort medium: 94%, p95 6.1 s\n- Sonnet 5.5, effort low: 90%, p95 2.9 s\n- Haiku 5.5, effort low: 87%, p95 1.4 s",
+    "question": "Which decision maximizes the business outcome?",
+    "select": 1,
+    "options": {
+      "A": "Haiku 5.5 with effort low and streaming: it meets the quality threshold and the SLA, the binding constraint here.",
+      "B": "Opus 5.5 with effort medium, because its higher suggestion quality will pay off in end-customer satisfaction.",
+      "C": "Sonnet 5.5 with effort low, as a balance between quality and latency even though it slightly exceeds the p95 target.",
+      "D": "Opus 5.5 with fast mode, to cut latency while keeping the best quality measured in the suggestion eval."
+    },
+    "answer": [
+      "A"
+    ],
+    "rationale": "The value depends on arriving in time: a late suggestion is worth zero. Haiku is the only measured option that meets both the quality threshold and the p95; quality above the threshold does not make up for a suggestion that goes unused.",
+    "distractors": {
+      "B": "It misses the SLA by a wide margin (6.1 s); the higher quality never materializes if the agent does not see the suggestion in time.",
+      "C": "It exceeds the 2.5 s p95; 'slightly' outside the SLA means a meaningful share of suggestions arrives too late.",
+      "D": "No measurement shows that fast mode brings 6.1 s down below 2.5 s, and it makes every call more expensive; it is a decision without evidence."
+    },
+    "traps": {
+      "B": "wrong-binding-constraint",
+      "C": "violates-hard-constraint",
+      "D": "no-trade-off"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency",
+      "https://platform.claude.com/docs/en/build-with-claude/fast-mode"
+    ],
+    "tags": [
+      "value",
+      "latency-sla",
+      "model-tier",
+      "effort"
+    ]
+  },
+  {
+    "id": "D1-011",
+    "domain": 1,
+    "objective": "D1.6",
+    "difficulty": 2,
+    "scenario": "A 40-person fintech with no platform team wants an agent that, in sessions of up to 3 hours, analyzes CSV statements by running code, queries its internal API through an MCP server, and saves reports. Its contract with its partner bank requires inference to run only in the US. The fintech already uses the Claude API and has no additional data custody restrictions.",
+    "question": "Which runtime and configuration is the best fit?",
+    "select": 1,
+    "options": {
+      "A": "A custom Messages API loop on a fintech server, with the fintech's own Docker container for running the code.",
+      "B": "Headless Claude Code on one of the fintech's CI runners, with bypassPermissions so that long sessions never stall.",
+      "C": "Claude Managed Agents on the Claude API, with inference_geo 'us' on the agent's model and a managed container.",
+      "D": "Amazon Bedrock in us-east-1 with a custom agent, as the only way to guarantee that inference happens in the US."
+    },
+    "answer": [
+      "C"
+    ],
+    "rationale": "The binding constraint is operational (nobody can operate a runtime or a sandbox), plus inference residency. Managed Agents runs the loop and the sandbox as managed services, keeps the state of long sessions, and lets you set inference_geo on the agent's model (validated on every turn). Accepted trade-off: a beta feature, and tool data passing through Anthropic's platform.",
+    "distractors": {
+      "A": "Technically viable, but it requires building and operating the loop, sandbox, and state with no team to do so.",
+      "B": "It still requires operating infrastructure, and bypassPermissions removes permission controls in unattended execution.",
+      "D": "It is not the only option (the Claude API supports inference_geo 'us'), it requires operating the runtime, and it changes surfaces unnecessarily."
+    },
+    "traps": {
+      "A": "over-engineering",
+      "B": "excess-privilege",
+      "D": "wrong-binding-constraint"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/managed-agents/overview",
+      "https://platform.claude.com/docs/en/build-with-claude/overview"
+    ],
+    "tags": [
+      "managed-agents",
+      "runtime-selection",
+      "inference-geo",
+      "data-residency"
+    ]
+  },
+  {
+    "id": "D1-012",
+    "domain": 1,
+    "objective": "D1.6",
+    "difficulty": 3,
+    "scenario": "A pharmaceutical company uses Claude through Vertex AI (Google managed) with a European regional endpoint; its data protection impact assessment (DPIA) and its contracts with hospitals require processing in the EU through that endpoint. It wants a long-running agent that reviews clinical protocols with file-reading tools and a verification subagent. A consultant proposes: 'switch to Claude Models on Google Cloud (Anthropic managed) so you can use Managed Agents; you stay on Google Cloud'.",
+    "question": "What is the architect's best response?",
+    "select": 1,
+    "options": {
+      "A": "Accept: by staying on Google Cloud, they keep the European endpoint and Vertex AI's guarantees and gain Managed Agents.",
+      "B": "Stay on Vertex AI and use Managed Agents with a self-hosted sandbox in their Google Cloud project to keep data in the EU.",
+      "C": "Stay on Vertex AI and enable Managed Agents by sending its beta header on requests made with the AnthropicVertex client.",
+      "D": "Stay on Vertex AI with a self-run runtime (Agent SDK or own loop) in-region, accepting ops work and feature lag."
+    },
+    "answer": [
+      "D"
+    ],
+    "rationale": "The binding constraint is EU processing through the regional endpoint that has already been assessed. Claude on Google Cloud (Anthropic managed) is a different platform, operated by Anthropic, that creates a new organization and whose location is global: it does not inherit Vertex AI's endpoint or guarantees. What preserves the constraint is a self-run runtime on Vertex, accepting the work of operating it and the features Vertex does not yet offer. ⚠️ Verify in the docs the current location options.",
+    "distractors": {
+      "A": "It confuses Vertex AI (Google managed) with the Anthropic-managed platform; the location and the guarantees change.",
+      "B": "Managed Agents is not available on Vertex AI, and with a self-hosted sandbox the loop and tool results still pass through Anthropic.",
+      "C": "Managed Agents is not available on Vertex AI according to the availability table; a beta header does not enable it."
+    },
+    "traps": {
+      "A": "violates-hard-constraint",
+      "B": "violates-hard-constraint",
+      "C": "no-trade-off"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/anthropic-managed",
+      "https://platform.claude.com/docs/en/managed-agents/self-hosted-sandboxes",
+      "https://platform.claude.com/docs/en/build-with-claude/overview"
+    ],
+    "tags": [
+      "deployment-surface",
+      "vertex-ai",
+      "data-residency",
+      "agent-sdk"
+    ]
+  }
+]

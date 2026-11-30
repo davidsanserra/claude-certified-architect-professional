@@ -1,0 +1,20 @@
+{
+  "name": "safe-dev-tools",
+  "displayName": "Safe Dev Tools",
+  "version": "1.3.0",
+  "description": "Guard for dangerous Bash commands, format-after-edit, security-reviewer subagent, and release-notes skill",
+  "author": {
+    "name": "ACME Platform Engineering",
+    "email": "platform@example.com"
+  },
+  "license": "MIT",
+  "keywords": ["security", "hooks", "review"],
+  "userConfig": {
+    "tracker_token": {
+      "type": "string",
+      "title": "Issue tracker token",
+      "description": "Read-only personal token for the internal tracker's MCP server",
+      "sensitive": true
+    }
+  }
+}

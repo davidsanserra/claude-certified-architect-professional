@@ -1,0 +1,15 @@
+{
+  "name": "acme-internal",
+  "description": "Plugins approved by Platform Engineering for all ACME teams",
+  "owner": {
+    "name": "ACME Platform Engineering",
+    "email": "platform@example.com"
+  },
+  "plugins": [
+    {
+      "name": "safe-dev-tools",
+      "source": "./plugins/safe-dev-tools",
+      "description": "Bash guard, format-after-edit, security reviewer, and release-notes skill"
+    }
+  ]
+}

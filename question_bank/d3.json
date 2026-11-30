@@ -1,0 +1,452 @@
+[
+  {
+    "id": "D3-001",
+    "domain": 3,
+    "objective": "D3.1",
+    "difficulty": 2,
+    "scenario": "A law firm deploys an agent that summarizes contracts. Declared tasks: (1) read PDF contracts from the 'Legal-ES' workspace in the document management system and (2) return the summary in the UI to the attorney who requested it. Excerpt from the current configuration:\n\ntools:\n  dms_read:   scope=all_workspaces  mode=read\n  dms_write:  scope=all_workspaces  mode=write     # 0 calls in 60 days\n  email_send: recipients=any                      # 4 calls in 60 days\n  bash:       network=unrestricted                # used only for pdftotext\n\nSecurity requires least privilege before go-live, and the team does not want to lose any declared functionality.",
+    "question": "Which change BEST applies the principle of least privilege?",
+    "select": 1,
+    "options": {
+      "A": "Keep all four tools and set dms_write, email_send, and bash to always_ask so that an attorney approves every use.",
+      "B": "Add to the system prompt that dms_write and email_send may be used only when the attorney explicitly asks for it in chat.",
+      "C": "Remove dms_write and email_send, scope dms_read to Legal-ES as read-only, and replace bash with an extract_pdf_text tool.",
+      "D": "Log every tool call to the SIEM and alert security whenever dms_write or email_send is used outside of business hours."
+    },
+    "answer": ["C"],
+    "rationale": "The correct order is remove > scope down > replace > monitor. dms_write and email_send serve no declared task, so they are removed. dms_read is needed, but its scope (every workspace) exceeds the task, so it is scoped down. bash is used for a single, specific action: a dedicated tool lets the harness validate and audit the call and eliminates unrestricted egress. No declared functionality is lost.",
+    "distractors": {
+      "A": "always_ask leaves the capability fully intact and adds approval friction; it does not reduce what an injection could attempt and is no substitute for removing what isn't needed.",
+      "B": "A prompt instruction is not a control: the model can be induced to use the tool. The capability is still there.",
+      "D": "Monitoring is the last resort, reserved for capabilities that are needed and already minimal; here it would detect abuse only after it happens."
+    },
+    "traps": {
+      "A": "excess-privilege",
+      "B": "trust-the-model",
+      "D": "detective-not-preventive"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview",
+      "https://platform.claude.com/docs/en/managed-agents/overview"
+    ],
+    "tags": ["least-privilege", "tool-configuration", "remove-scope-replace"]
+  },
+  {
+    "id": "D3-002",
+    "domain": 3,
+    "objective": "D3.1",
+    "difficulty": 3,
+    "scenario": "An analytics agent answers regional directors' questions such as 'net sales for the North region in Q3 vs. Q2.' It has a single tool, run_sql, connected to the production replica with the analytics_admin role (DDL and DML on every schema). 30-day telemetry:\n\n- Average run_sql result: 180,000 tokens (it returns transaction rows and the model aggregates them).\n- 7% of tasks end with stop_reason=max_tokens or trigger compaction.\n- In a red-team test, a product name containing injected text caused the agent to run an UPDATE on a staging table.\n- 100% of real questions are aggregate metrics from the sales_mart schema.",
+    "question": "Which TWO changes apply least privilege AND also solve the context problem? (Choose 2)",
+    "select": 2,
+    "options": {
+      "A": "Raise max_tokens and enable compaction so that large run_sql results fit in the conversation without being cut off.",
+      "B": "Replace run_sql with narrow tools such as get_sales_metrics(region, period, metric) that return aggregates.",
+      "C": "Add a rule to the system prompt to never execute UPDATE, DELETE, or DROP statements against the database.",
+      "D": "Connect whatever access remains through a read-only role limited to the views in the sales_mart schema.",
+      "E": "Create a SIEM alert for any write statement executed by the agent's database user in any of the schemas."
+    },
+    "answer": ["B", "D"],
+    "rationale": "B replaces a generic capability with a context-efficient pattern: the aggregate is computed in the database, a few hundred tokens arrive instead of 180k, and the free-form SQL surface disappears. D scopes down the identity: even if some SQL access remains (e.g., for unanticipated metrics), a read-only role on sales_mart makes the red team's UPDATE impossible. Both are deterministic controls.",
+    "distractors": {
+      "A": "Treats the symptom (context size) and leaves the data overexposure and the write capability untouched.",
+      "C": "An instruction does not prevent writes; the red team already showed that injected content can bypass it.",
+      "E": "Detects the write after it has happened; monitoring is the last resort when the capability can be removed."
+    },
+    "traps": {
+      "A": "symptom-not-mechanism",
+      "C": "trust-the-model",
+      "E": "detective-not-preventive"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling",
+      "https://www.anthropic.com/engineering/writing-tools-for-agents"
+    ],
+    "tags": ["least-privilege", "context-efficiency", "sql", "prompt-injection"]
+  },
+  {
+    "id": "D3-003",
+    "domain": 3,
+    "objective": "D3.1",
+    "difficulty": 2,
+    "scenario": "An agent runs in CI (headless, no human available) on every pull request: it runs the tests and posts a review comment. It connects to the GitHub MCP server with an organization personal access token that has the repo, admin:org, and delete_repo scopes. The server exposes 41 tools; 90 days of logs show that only get_pull_request, get_file_contents, and create_review_comment are used.",
+    "question": "Which fix is MOST appropriate?",
+    "select": 1,
+    "options": {
+      "A": "Set defer_loading on the 38 unused tools so they don't take up context, and keep the same organization token.",
+      "B": "Configure always_ask on the destructive tools so that a person approves each use from the CI pipeline.",
+      "C": "Rotate the token weekly from the secrets manager and raise an alert if any administrative tool is invoked.",
+      "D": "Allowlist only the 3 used tools in the toolset and issue a fine-grained token scoped to that repo."
+    },
+    "answer": ["D"],
+    "rationale": "It combines the first two rungs: remove capability (an allowlist in the toolset, e.g., default_config enabled=false + configs for the 3 tools) and scope down the credential (a token limited to the repository with content read and review write permissions). That way, not even an injection in the PR's code can delete repositories or touch the organization.",
+    "distractors": {
+      "A": "defer_loading is a context technique (D3.7), not a privilege control: the tools remain available via tool search, and the token is still an admin token.",
+      "B": "In an unattended run there is nobody to approve: it blocks the pipeline and does not reduce the token's scope.",
+      "C": "Rotation shortens the exposure window and alerting detects after the fact; the token can still delete repositories."
+    },
+    "traps": {
+      "A": "excess-privilege",
+      "B": "violates-hard-constraint",
+      "C": "detective-not-preventive"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/agents-and-tools/mcp-connector",
+      "https://modelcontextprotocol.io/specification/2025-11-25/basic/security_best_practices"
+    ],
+    "tags": ["least-privilege", "mcp", "ci", "scope-minimization"]
+  },
+  {
+    "id": "D3-004",
+    "domain": 3,
+    "objective": "D3.2",
+    "difficulty": 3,
+    "scenario": "Excerpt from the design doc for an HR assistant:\n\n'The portal hands people-chat an SSO access_token (aud=people-chat). people-chat sends it to hris-mcp on every call, and hris-mcp forwards it as is to the HRIS, which accepts any token signed by the corporate IdP without validating the audience. The query_hris tool accepts the parameter use_reporting_account=true; in that case hris-mcp uses the service account svc-hris-reporting, which reads every employee without row-level filters. The system prompt says to use it only for aggregates.'\n\nThe team rates the data-leakage risk as 'low' because 'SSO already authenticates the user.'",
+    "question": "Which change MOST completely corrects the authorization posture?",
+    "select": 1,
+    "options": {
+      "A": "Keep the design and strengthen the system prompt with examples of individual queries where the model must refuse use_reporting_account.",
+      "B": "Validate the token audience in hris-mcp, use an on-behalf-of user token, and replace use_reporting_account with a fixed aggregates API.",
+      "C": "Encrypt traffic between people-chat, hris-mcp, and the HRIS with TLS 1.3 and mTLS, and cut the access_token lifetime from 8 hours to 1.",
+      "D": "Store the svc-hris-reporting credentials in a secrets manager with monthly rotation and log every query that uses it to the SIEM."
+    },
+    "answer": ["B"],
+    "rationale": "There are two flaws: token passthrough (the MCP spec forbids a server from accepting tokens not issued for it; it breaks audience checks, auditing, and downstream controls) and confused deputy/escalation (the model, which the user or injected content can influence, chooses to act under a privileged identity). B validates the audience, acts on behalf of the real user with RLS, and takes the identity decision away from the model.",
+    "distractors": {
+      "A": "Authorization cannot depend on the model obeying an instruction; any user could induce it to use the privileged account.",
+      "C": "Encryption in transit and a shorter token lifetime touch neither audience validation nor the model's choice of identity.",
+      "D": "Protects how the secret is stored and leaves a trail, but the model can still read data for the entire workforce."
+    },
+    "traps": {
+      "A": "trust-the-model",
+      "C": "misdiagnosis",
+      "D": "detective-not-preventive"
+    },
+    "refs": [
+      "https://modelcontextprotocol.io/specification/2025-11-25/basic/security_best_practices",
+      "https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization"
+    ],
+    "tags": ["token-passthrough", "confused-deputy", "on-behalf-of", "mcp-auth"]
+  },
+  {
+    "id": "D3-005",
+    "domain": 3,
+    "objective": "D3.3",
+    "difficulty": 3,
+    "scenario": "Assistant for contact-center agents. SLO: p95 latency <= 6 s. Accuracy floor: 90% on the 400-case offline eval. Current state: p95 = 9.4 s and accuracy = 93%. p95 breakdown:\n\nget_customer      1.8 s  (sequential)\nget_open_orders   1.7 s  (sequential, does not depend on get_customer)\nget_tickets       1.9 s  (sequential, does not depend on the previous two)\nKB retrieval      0.5 s  (top-k = 8)\ngeneration        3.1 s  (Opus 5.5, effort = medium)\noverhead          0.4 s\n\nExperiments already measured: effort=low -> accuracy 87%; Sonnet 5.5 -> accuracy 91% and generation 2.2 s; top-k=3 -> accuracy 90% and retrieval 0.4 s.",
+    "question": "Which change meets the latency SLO at the LOWEST cost to accuracy?",
+    "select": 1,
+    "options": {
+      "A": "Run the three lookups concurrently (parallel tool calls or a deterministic prefetch when the conversation opens).",
+      "B": "Lower effort from medium to low to shorten generation, the slowest single component in the entire measured trace.",
+      "C": "Switch to Sonnet 5.5, which keeps accuracy above the floor and cuts generation time from 3.1 s down to 2.2 s.",
+      "D": "Reduce top-k from 8 to 3, which keeps accuracy exactly at the 90% floor and speeds up the retrieval step."
+    },
+    "answer": ["A"],
+    "rationale": "The binding constraint is latency. The three lookups are independent: in parallel they cost max(1.8, 1.7, 1.9) = 1.9 s instead of 5.4 s, a 3.5 s saving -> p95 ≈ 5.9 s, with no change to accuracy (93%). The aggregate sequential lookups, not generation, are the dominant component.",
+    "distractors": {
+      "B": "Breaks the accuracy floor (87% < 90%).",
+      "C": "Keeps accuracy but saves only 0.9 s: p95 ≈ 8.5 s, which still misses the SLO.",
+      "D": "Saves 0.1 s and leaves accuracy right at the limit: it does not relieve the binding constraint."
+    },
+    "traps": {
+      "B": "violates-hard-constraint",
+      "C": "misdiagnosis",
+      "D": "misdiagnosis"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview",
+      "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"
+    ],
+    "tags": ["latency", "parallel-tool-calls", "binding-constraint", "model-tier", "effort"]
+  },
+  {
+    "id": "D3-006",
+    "domain": 3,
+    "objective": "D3.4",
+    "difficulty": 2,
+    "scenario": "An insurer runs a policy-inquiry assistant. After migrating the vector store to a new cluster, the weekly dashboard shows:\n\n| Metric | Before | After |\n| Success rate (HTTP 200 on the last call) | 99.0% | 99.4% |\n| Tool error rate (last attempt) | 0.5% | 0.3% |\n| search_policies p95 | 410 ms | 15 ms |\n| Input tokens per task | 12,100 | 5,800 |\n| CSAT | 4.3 | pending (arrives after 7 days) |\n\nTen days later, claims handlers complain about 'generic answers.' It turns out that the search client returns an empty list when the cluster responds 403, and the agent answers without context.",
+    "question": "Which instrumentation was missing to detect the problem on the day of the migration?",
+    "select": 1,
+    "options": {
+      "A": "Per-node CPU and memory metrics for the new cluster, with saturation alerts when they exceed 80% for five minutes.",
+      "B": "A p99 percentile in addition to p95 for each tool, with automatic alerts whenever any percentile deviates by more than 20%.",
+      "C": "Extending log retention from 7 to 30 days so the agent's behavior before and after the migration can be compared.",
+      "D": "Per-step traces with the retrieved results, an empty-search rate, and a groundedness eval on a production sample."
+    },
+    "answer": ["D"],
+    "rationale": "The failure is a silent fallback: the tool 'succeeds' by returning [] and the model answers from generic knowledge. Only step-level metrics (number of results, empty/fallback rate) and a quality evaluation on real traffic (groundedness) make it visible. The clues were already on the dashboard: search latency and input tokens collapsed.",
+    "distractors": {
+      "A": "The cluster was not saturated but rejecting requests; CPU would have gone down, not up.",
+      "B": "A latency-deviation alert would have fired on an 'improvement'; without the empty-result metric it explains nothing and would be read as an optimization.",
+      "C": "Longer retention helps after-the-fact analysis but detects nothing on the same day."
+    },
+    "traps": {
+      "A": "misdiagnosis",
+      "B": "wrong-binding-constraint",
+      "C": "detective-not-preventive"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests",
+      "https://opentelemetry.io/docs/concepts/signals/traces/"
+    ],
+    "tags": ["observability", "silent-fallback", "groundedness", "tracing"]
+  },
+  {
+    "id": "D3-007",
+    "domain": 3,
+    "objective": "D3.5",
+    "difficulty": 2,
+    "scenario": "The compliance team wants an assistant over its 140 internal policies (~160,000 tokens in total). About 5 documents change each week. Volume: ~300 queries/day. Acceptable latency: 15 s. Questions typically span several policies ('Which controls apply to a cloud vendor that processes health data in the EU?') and the answer must cite the exact clause. There is no team available to operate search infrastructure.",
+    "question": "Which retrieval architecture should you choose?",
+    "select": 1,
+    "options": {
+      "A": "RAG with a vector store and contextual retrieval, re-indexing every week the documents that have changed.",
+      "B": "Agentic search with grep and read tools over the policy repository on every one of the incoming queries.",
+      "C": "The full corpus in context, with prompt caching on the policy block and clause-level citations.",
+      "D": "Index only the titles and let the model request by ID whichever policies it considers relevant each time."
+    },
+    "answer": ["C"],
+    "rationale": "The corpus (~160k tokens) is below the rough ~200k-token threshold above which Anthropic recommends RAG; it fits in context. The questions span documents (the full corpus avoids missing pieces), the latency budget allows it, and prompt caching makes the repeated prefix cheap: changing it once a week only costs a cache rewrite. Zero search infrastructure to operate.",
+    "distractors": {
+      "A": "It works, but it adds infrastructure and the risk of missing one of the policies involved in cross-cutting questions, with no need.",
+      "B": "Multiplies turns and latency, and lexical matching doesn't guarantee finding every relevant policy for a conceptual question.",
+      "D": "Depends on the model guessing relevance from the title; with cross-cutting questions it is easy to omit applicable policies."
+    },
+    "traps": {
+      "A": "over-engineering",
+      "B": "over-engineering",
+      "D": "trust-the-model"
+    },
+    "refs": [
+      "https://www.anthropic.com/engineering/contextual-retrieval",
+      "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+    ],
+    "tags": ["retrieval-architecture", "full-context", "prompt-caching", "rag"]
+  },
+  {
+    "id": "D3-008",
+    "domain": 3,
+    "objective": "D3.5",
+    "difficulty": 3,
+    "scenario": "An industrial machinery manufacturer runs a technical assistant with RAG over 38M tokens of manuals (12 machine models, several versions). Current indexing: embeddings only, 600-token chunks, top-20. Analysis of 200 failed answers:\n\n- 46%: queries with exact codes ('E-4512', 'ALM-07') don't retrieve the chunk that contains the code.\n- 38%: the correct chunk exists but says 'Restart the module after step 3' without stating which model/version it applies to, and equivalent chunks from other models are retrieved.\n- 16%: miscellaneous causes.",
+    "question": "Which TWO changes address the two main causes? (Choose 2)",
+    "select": 2,
+    "options": {
+      "A": "Add a BM25 index alongside the embeddings and combine both rankings with rank fusion.",
+      "B": "Load the 38M tokens of manuals into the 1M-token context window, taking advantage of prompt caching.",
+      "C": "Generate a short context for each chunk (model, version, section) and prepend it before indexing.",
+      "D": "Increase the chunk size from 600 to 8,000 tokens so that each fragment carries more of the manual's context.",
+      "E": "Reduce top-k from 20 to 5 so that fewer chunks from the wrong machine models reach the prompt."
+    },
+    "answer": ["A", "C"],
+    "rationale": "Exact codes are a lexical-matching problem: embeddings capture them poorly and BM25 finds them (hybrid search with rank fusion). Chunks without context are the use case for contextual retrieval: prepending a generated context (≈50-100 tokens) that situates the chunk improves both the embedding and BM25. According to Anthropic, contextual embeddings + contextual BM25 reduce the top-20 retrieval failure rate by 49% (67% with reranking).",
+    "distractors": {
+      "B": "38M tokens do not fit in a 1M-token window; caching doesn't change that.",
+      "D": "Huge chunks dilute the embedding, hurt precision, and still don't solve exact codes; the context must be specific to each chunk.",
+      "E": "With indistinguishable chunks, reducing k can drop the correct one; it attacks the symptom, not the missing context."
+    },
+    "traps": {
+      "B": "violates-hard-constraint",
+      "D": "misdiagnosis",
+      "E": "symptom-not-mechanism"
+    },
+    "refs": [
+      "https://www.anthropic.com/engineering/contextual-retrieval"
+    ],
+    "tags": ["contextual-retrieval", "bm25", "hybrid-search", "chunking"]
+  },
+  {
+    "id": "D3-009",
+    "domain": 3,
+    "objective": "D3.5",
+    "difficulty": 3,
+    "scenario": "A company wants an assistant for engineers over its monorepo (4M lines, ~40 merges per hour). Typical questions: 'Where is calculate_tax_v2 called?', 'Which services consume the invoice-events queue?'. Requirements: exact, complete answers about the current code; acceptable latency of 30-60 s (internal tool). The current proposal is a vector index rebuilt nightly with contextual retrieval.",
+    "question": "Which architecture BEST fits these requirements?",
+    "select": 1,
+    "options": {
+      "A": "Agentic search with grep, glob, and read tools over an up-to-date checkout of the repository.",
+      "B": "Keep the nightly vector index and add a reranking step to improve the precision of the results.",
+      "C": "Load the entire monorepo into a 1M-token context window with caching and refresh the cache hourly.",
+      "D": "An incremental per-commit vector index with contextual embeddings and a top-k of 50 chunks per query."
+    },
+    "answer": ["A"],
+    "rationale": "Highly volatile data + exact identifiers + a need for exhaustiveness ('every place it is called') + tolerant latency: this is the profile for agentic search. grep finds every exact match in the current state, with no indexing cost and no lag.",
+    "distractors": {
+      "B": "Reranking improves ordering but not freshness (up to 24 h of lag with ~40 merges/hour) or the exhaustiveness of a top-k.",
+      "C": "4M lines far exceed 1M tokens; the cache would also be invalidated by every merge.",
+      "D": "Solves freshness at a high operational cost, but semantic similarity still doesn't guarantee every exact match of a symbol."
+    },
+    "traps": {
+      "B": "misdiagnosis",
+      "C": "violates-hard-constraint",
+      "D": "over-engineering"
+    },
+    "refs": [
+      "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents",
+      "https://www.anthropic.com/engineering/contextual-retrieval"
+    ],
+    "tags": ["agentic-search", "retrieval-architecture", "code", "data-volatility"]
+  },
+  {
+    "id": "D3-010",
+    "domain": 3,
+    "objective": "D3.6",
+    "difficulty": 2,
+    "scenario": "A quoting agent needs to query the internal pricing service on every turn: a stateless REST API with a stable OpenAPI spec, owned by the same team as the agent. Latency budget: 150 ms per lookup. On the 12-month roadmap, no other client or agent will use this integration. The platform team proposes either (a) building a pricing MCP server or (b) delegating to a separate 'pricing agent.'",
+    "question": "Which connection mechanism should you choose?",
+    "select": 1,
+    "options": {
+      "A": "A pricing MCP server deployed as a service, to standardize the integration from day one.",
+      "B": "A custom tool in the harness that calls the pricing API directly, with validation in code.",
+      "C": "A handoff to a pricing agent with its own context that reasons about the quote and returns it.",
+      "D": "A bash tool with curl and the OpenAPI docs in the prompt so the agent builds the requests itself."
+    },
+    "answer": ["B"],
+    "rationale": "A single consumer, a stable stateless API, and a strict latency budget: an in-process custom tool is the shortest path (no extra hop, no service to operate) and lets you validate and audit typed arguments. MCP adds value when the integration is reused across several clients/agents or teams.",
+    "distractors": {
+      "A": "Adds a network hop and a service to operate without MCP's main benefit (reuse across clients).",
+      "C": "A full agent loop per lookup multiplies latency and cost for what is a deterministic call.",
+      "D": "Building requests with bash is opaque to the harness (it cannot validate or gate) and is slower and more fragile."
+    },
+    "traps": {
+      "A": "over-engineering",
+      "C": "violates-hard-constraint",
+      "D": "trust-the-model"
+    },
+    "refs": [
+      "https://modelcontextprotocol.io/docs/getting-started/intro",
+      "https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview"
+    ],
+    "tags": ["mcp", "direct-api", "agent-handoff", "latency"]
+  },
+  {
+    "id": "D3-011",
+    "domain": 3,
+    "objective": "D3.7",
+    "difficulty": 2,
+    "scenario": "An internal operations agent is connected to 7 MCP servers (GitHub, Jira, Slack, PagerDuty, Grafana, Confluence, Datadog): 214 tools and ~68,000 tokens of definitions on every request. Each task uses between 2 and 4 tools; the 4 most frequent tools account for 60% of calls. In evals, 12% of failures are incorrect tool selection among similarly named tools from different servers. Prompt caching is already enabled.",
+    "question": "Which change addresses BOTH the context cost and the selection accuracy?",
+    "select": 1,
+    "options": {
+      "A": "Shorten every tool description to a single line to cut the definition tokens to less than half.",
+      "B": "Keep loading everything, since with prompt caching the definitions are almost free after the first turn.",
+      "C": "Create seven subagents, one per MCP server, plus an orchestrator that routes each task to the right one.",
+      "D": "Enable tool search with defer_loading on most tools, keep the top 4 loaded, and prefix names by service."
+    },
+    "answer": ["D"],
+    "rationale": "With hundreds of tools, tool search loads only the 3-5 relevant ones per request (the docs cite >85% reductions in definitions), and selection accuracy holds because the model chooses among a few. The most frequent tools stay non-deferred to avoid a search on the common path, and the per-service prefix helps a search find the right group. Discovered definitions are appended without breaking the cache.",
+    "distractors": {
+      "A": "Saves tokens but worsens selection: descriptions are what make it possible to tell similar tools apart.",
+      "B": "Caching lowers the cost but does not fix the selection degradation with 214 tools in view.",
+      "C": "It can work, but it adds an agent loop and latency per task; tool search solves the problem with a configuration change."
+    },
+    "traps": {
+      "A": "symptom-not-mechanism",
+      "B": "wrong-binding-constraint",
+      "C": "over-engineering"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool",
+      "https://www.anthropic.com/engineering/advanced-tool-use"
+    ],
+    "tags": ["tool-search", "defer-loading", "progressive-disclosure", "mcp"]
+  },
+  {
+    "id": "D3-012",
+    "domain": 3,
+    "objective": "D3.8",
+    "difficulty": 2,
+    "scenario": "A logistics agent uses the create_shipping_label tool, which sends a POST to the carrier's API. Each label is billed (EUR 4.10), and the API accepts the Idempotency-Key header with a 24-hour window. The carrier's p99 is 13 s. Trace:\n\n14:02:10.100 tool_use toolu_01 create_shipping_label {\"order\":\"P-88120\",\"service\":\"24h\"}\n14:02:10.104 POST carrier/labels timeout=10s attempt=1 idem_key=-\n14:02:20.105 TIMEOUT attempt=1\n14:02:21.110 POST carrier/labels attempt=2 idem_key=- -> 201 label=LB-551\n# carrier invoice: LB-550 (created 14:02:20.9) and LB-551, both for P-88120",
+    "question": "Which control eliminates duplicate labels WITHOUT giving up retries?",
+    "select": 1,
+    "options": {
+      "A": "Raise the client timeout to 15 s, above the carrier's current p99, and keep the current retry behavior.",
+      "B": "Disable retries for create_shipping_label and return an error to the model so it decides how to proceed.",
+      "C": "Generate an Idempotency-Key in the harness from the order and the service, and send it on every attempt.",
+      "D": "State in the tool description that the model must not call the tool again after it receives a timeout."
+    },
+    "answer": ["C"],
+    "rationale": "A client timeout does not cancel the server's work: the first attempt created LB-550 even though the client never found out. With a key derived from the business intent (order + service), generated by the harness and reused on every attempt (including if the model re-issues the call), the carrier returns the same label instead of creating another. Retries are preserved.",
+    "distractors": {
+      "A": "Reduces the frequency (fewer timeouts) but doesn't eliminate the duplicate: any response slower than 15 s or a network drop reproduces it.",
+      "B": "Loses resilience and moves the problem: the model will probably retry the tool and duplicate the label anyway.",
+      "D": "An instruction is not a deterministic control and does not cover the harness's transport retries."
+    },
+    "traps": {
+      "A": "symptom-not-mechanism",
+      "B": "violates-hard-constraint",
+      "D": "trust-the-model"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/api/errors",
+      "https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview"
+    ],
+    "tags": ["idempotency", "timeouts", "retries", "side-effects"]
+  },
+  {
+    "id": "D3-013",
+    "domain": 3,
+    "objective": "D3.8",
+    "difficulty": 3,
+    "scenario": "A nightly pipeline classifies documents with the Claude API. 60 workers start simultaneously every 5 minutes. Configuration: SDK with max_retries=2 (default) and a custom wrapper with 5 retries and a fixed 1 s sleep that ignores headers. Log:\n\n02:00:00.01 w=01..60 messages.create status=429 rate_limit_error (input tokens per minute) retry-after=20\n02:00:00.6  w=01..60 sdk_retry 1/2 -> 429\n02:00:01.9  w=01..60 sdk_retry 2/2 -> 429\n02:00:02.9  w=01..60 app_retry 1/5 (sleep 1 s) -> 429 ...\nSummary 02:00-02:30: 7,920 HTTP requests, 6,540 with 429; 18 attempts per failed task.\n\nNo user is waiting: it only needs to finish before 06:00.",
+    "question": "Which TWO changes BEST solve the problem? (Choose 2)",
+    "select": 2,
+    "options": {
+      "A": "Double the number of workers to drain the queue before the per-minute limit fills up again.",
+      "B": "Switch to a fallback model as soon as the first 429 arrives to spread the load across two models.",
+      "C": "Honor retry-after and apply exponential backoff with jitter, with a single owner of retries.",
+      "D": "Reduce max_tokens for responses to 256 to consume less per-minute token quota on each request.",
+      "E": "Move the work to the Message Batches API, since it needs no interactive response and costs less."
+    },
+    "answer": ["C", "E"],
+    "rationale": "The problem is self-inflicted: synchronized bursts and retries that ignore retry-after=20 and multiply across layers (3 x 6 = 18 attempts). C fixes the retry policy (wait as instructed, desynchronize with jitter, a single retrying layer). E removes the root cause for an offline workload: Batches processes asynchronously without competing for the interactive limits, and at a discount.",
+    "distractors": {
+      "A": "More concurrency against an already exhausted limit generates more 429s.",
+      "B": "Masks a traffic-pattern problem, may change the quality of the output, and the other model has its own limits.",
+      "D": "The limit being hit is input tokens per minute; trimming output does not relieve it."
+    },
+    "traps": {
+      "A": "misdiagnosis",
+      "B": "symptom-not-mechanism",
+      "D": "wrong-binding-constraint"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/api/rate-limits",
+      "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+    ],
+    "tags": ["rate-limits", "retry-after", "backoff-jitter", "batch"]
+  },
+  {
+    "id": "D3-014",
+    "domain": 3,
+    "objective": "D3.8",
+    "difficulty": 3,
+    "scenario": "A clinical triage service in the EU uses Claude through a cloud platform in a European region. Binding constraints: data may not leave the EU, and the quality floor has been validated only with Opus 5.5 (Sonnet and Haiku failed the clinical safety eval). Incident: for 25 minutes, 30% of requests to the primary region return 529 overloaded_error or 5xx; the code retries up to 8 times and p95 climbs to 70 s. Compliance has already approved a second EU region with the same model enabled.",
+    "question": "Which reliability control should you apply?",
+    "select": 1,
+    "options": {
+      "A": "On 5xx errors, automatically route to a US region with more capacity and the same Opus 5.5 model.",
+      "B": "A circuit breaker on the primary region with fallback to the second EU region, same model, fewer retries.",
+      "C": "Automatic fallback to Haiku in the same region, which is usually less loaded during demand peaks.",
+      "D": "Raise retries from 8 to 15 with exponential backoff to absorb longer overload spikes in the primary region."
+    },
+    "answer": ["B"],
+    "rationale": "The fallback must respect every binding constraint: the same jurisdiction (EU) and the same validated model. The circuit breaker stops hammering the degraded region (failing fast to the fallback), and fewer retries bring p95 down. Accept the trade-off: the prompt cache is not shared across deployments, so the fallback starts cold.",
+    "distractors": {
+      "A": "Violates data residency, which is a binding constraint.",
+      "C": "Violates the validated quality floor; Haiku failed the clinical safety eval.",
+      "D": "More retries against an overloaded region worsen latency and the overload itself."
+    },
+    "traps": {
+      "A": "violates-hard-constraint",
+      "C": "violates-hard-constraint",
+      "D": "symptom-not-mechanism"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/api/errors",
+      "https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry"
+    ],
+    "tags": ["fallback-routing", "circuit-breaker", "data-residency", "overloaded"]
+  }
+]

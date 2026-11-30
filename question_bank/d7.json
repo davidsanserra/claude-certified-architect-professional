@@ -1,0 +1,239 @@
+[
+  {
+    "id": "D7-001",
+    "domain": 7,
+    "objective": "D7.1",
+    "difficulty": 2,
+    "scenario": "A company with 600 engineers uses Claude Code. Platform Engineering requirements: (1) everyone must run the internal 'guardrails' plugin, whose PreToolUse hook blocks destructive commands; (2) nobody may install plugins from unreviewed marketplaces (last quarter, one of them exfiltrated environment variables); (3) each team must be able to enable other plugins from the internal marketplace to suit its stack.",
+    "question": "Which split between central control and team choice meets all three requirements?",
+    "select": 1,
+    "options": {
+      "A": "Publish guardrails in the internal marketplace and ask each engineer during onboarding to install it and not add other marketplaces.",
+      "B": "Commit a .claude/settings.json to every repository with enabledPlugins for guardrails and the list of allowed marketplaces.",
+      "C": "Managed: strictKnownMarketplaces with only the internal one and enabledPlugins forcing guardrails; teams enable the rest per project.",
+      "D": "Managed settings with enabledPlugins forcing every internal marketplace plugin and an empty blockedMarketplaces so teams aren't slowed down."
+    },
+    "answer": [
+      "C"
+    ],
+    "rationale": "Plugin sources and mandatory plugins are enforced in managed settings: strictKnownMarketplaces is an allowlist of sources, and a managed enabledPlugins entry cannot be disabled from lower scopes. What is a team choice (extra plugins from the approved marketplace) is left to the project configuration.",
+    "distractors": {
+      "A": "An onboarding instruction is not a control: nothing prevents adding marketplaces or uninstalling the plugin.",
+      "B": "Anyone with access can change repo files, marketplace restrictions are managed-only keys, and it doesn't cover machines outside those repos.",
+      "D": "Forcing the whole catalog removes each team's choice, and an empty blocklist does not restrict unreviewed sources."
+    },
+    "traps": {
+      "A": "trust-the-model",
+      "B": "violates-hard-constraint",
+      "D": "violates-hard-constraint"
+    },
+    "refs": [
+      "https://code.claude.com/docs/en/plugins/org",
+      "https://code.claude.com/docs/en/managed-settings"
+    ],
+    "tags": [
+      "plugins",
+      "marketplace",
+      "managed-settings",
+      "supply-chain"
+    ]
+  },
+  {
+    "id": "D7-002",
+    "domain": 7,
+    "objective": "D7.1",
+    "difficulty": 3,
+    "scenario": "The release team has a 40-step procedure on a wiki. To use it with Claude Code, each developer copies fragments into their CLAUDE.md, configures a Jira MCP server in a committed .mcp.json with a shared token, and pastes a long prompt asking the main session for a security review of the diff. Observed problems: divergent versions of the procedure across teams; the shared token showed up in a public fork; security reviews run with every tool enabled, including write access.",
+    "question": "Which way of packaging and distributing the workflow solves all three problems?",
+    "select": 1,
+    "options": {
+      "A": "Versioned plugin in the internal marketplace: procedure skill, read-only reviewer subagent, and MCP token via sensitive userConfig.",
+      "B": "A single corporate CLAUDE.md at each repo root with the full procedure, and the token moved to the env block of the shared project settings.",
+      "C": "A template repository with the full .claude/ folder that each team copies when creating a project, with a .mcp.json holding a per-team token.",
+      "D": "A /release command in each user's ~/.claude, with the main session doing the review under a prompt that says 'don't edit any files'."
+    },
+    "answer": [
+      "A"
+    ],
+    "rationale": "A plugin with a version gives the procedure (skill) a single versioned source of truth, the subagent with 'tools: Read, Grep, Glob' scopes capabilities deterministically, and a sensitive userConfig stores the token in the system's secure store instead of the repository.",
+    "distractors": {
+      "B": "The token would still be in a committed file (the env block of the shared settings), and a CLAUDE.md doesn't scope tools.",
+      "C": "The copies drift apart again over time, and the tokens are still in repo files.",
+      "D": "Each user maintains their own copy (drift), and 'don't edit' is an instruction, not a tool restriction."
+    },
+    "traps": {
+      "B": "excess-privilege",
+      "C": "symptom-not-mechanism",
+      "D": "trust-the-model"
+    },
+    "refs": [
+      "https://code.claude.com/docs/en/plugins-reference",
+      "https://code.claude.com/docs/en/sub-agents"
+    ],
+    "tags": [
+      "plugins",
+      "skills",
+      "subagents",
+      "secrets",
+      "userConfig"
+    ]
+  },
+  {
+    "id": "D7-003",
+    "domain": 7,
+    "objective": "D7.2",
+    "difficulty": 2,
+    "scenario": "A nightly job on a self-hosted runner shared by several repos:\n\nclaude -p \"Fix the lint errors and update the lockfile\" --dangerously-skip-permissions\n\nThe runner's environment contains AWS_DEPLOY_KEY. The job only needs to read and edit files and run 'npm run lint -- --fix' and 'npm install'. Nobody is available to answer prompts.",
+    "question": "Which change keeps the job unattended and reduces risk deterministically?",
+    "select": 1,
+    "options": {
+      "A": "Switch to --permission-mode auto, because a background classifier reviews each agent action instead of a person on the team.",
+      "B": "Keep the flag and add --append-system-prompt 'Never use the AWS credentials and never push to any remote'.",
+      "C": "Switch to --permission-mode plan so the agent proposes the changes and the pipeline then applies them itself.",
+      "D": "dontAsk with minimal --allowedTools (Read, Edit, Bash(npm run lint *), Bash(npm install *)); drop AWS_DEPLOY_KEY."
+    },
+    "answer": [
+      "D"
+    ],
+    "rationale": "dontAsk is the mode for locked-down CI: only pre-approved actions run and anything that would prompt is denied. The minimal allowlist and removing the credential take capability away instead of relying on the model's behavior. bypassPermissions is acceptable only in isolated containers/VMs.",
+    "distractors": {
+      "A": "According to the docs, auto reduces prompts but does not guarantee safety; the credential is still within reach.",
+      "B": "A prompt instruction is not a control: bypassPermissions offers no protection against prompt injection or mistakes.",
+      "C": "In plan mode, edits stay blocked until the plan is approved; with no human available, the job fixes nothing."
+    },
+    "traps": {
+      "A": "excess-privilege",
+      "B": "trust-the-model",
+      "C": "violates-hard-constraint"
+    },
+    "refs": [
+      "https://code.claude.com/docs/en/permission-modes",
+      "https://code.claude.com/docs/en/headless"
+    ],
+    "tags": [
+      "permission-modes",
+      "headless",
+      "ci",
+      "dontAsk"
+    ]
+  },
+  {
+    "id": "D7-004",
+    "domain": 7,
+    "objective": "D7.2",
+    "difficulty": 3,
+    "scenario": "Plugin 'db-tools'. agents/db-migrator.md:\n---\nname: db-migrator\ndescription: Applies schema migrations in staging\nmodel: haiku\n---\nhooks/hooks.json registers a guard.sh on PreToolUse (matcher \"Bash\") that, if it detects 'DROP TABLE' or the production URL, prints a warning to stderr and ends with 'exit 1'. The session also has an MCP server 'prod-db' with write tools. Incident: the subagent ran psql against production through Bash (the guard's warning appeared, but the command still ran) and then wrote to prod-db through an MCP tool.",
+    "question": "Which TWO defects explain the incident?",
+    "select": 2,
+    "options": {
+      "A": "The guard exits 1, a non-blocking error; blocking requires exit 2 or permissionDecision 'deny'.",
+      "B": "'model: haiku' is not a valid frontmatter value; the subagent must specify the full model ID instead.",
+      "C": "The 'Bash' matcher must be written in lowercase to match the tool's internal name in the hook system.",
+      "D": "The subagent doesn't declare 'tools', so it inherits every tool, including prod-db's write tools.",
+      "E": "The hook should be registered on PostToolUse, which is the event that prevents the tool from running at all."
+    },
+    "answer": [
+      "A",
+      "D"
+    ],
+    "rationale": "Only exit 2 (or JSON with permissionDecision 'deny') blocks a PreToolUse call; exit 1 is treated as a non-blocking error and the action proceeds. A subagent without 'tools' inherits every available tool, MCP tools included, so it could write to prod-db: list only the tools it needs.",
+    "distractors": {
+      "B": "The aliases sonnet, opus, haiku, fable, and inherit are valid 'model' values.",
+      "C": "The tool name is 'Bash'; the matcher is correct.",
+      "E": "PostToolUse runs after the tool and cannot undo it; blocking beforehand is PreToolUse."
+    },
+    "traps": {
+      "B": "misdiagnosis",
+      "C": "misdiagnosis",
+      "E": "detective-not-preventive"
+    },
+    "refs": [
+      "https://code.claude.com/docs/en/hooks",
+      "https://code.claude.com/docs/en/sub-agents"
+    ],
+    "tags": [
+      "hooks",
+      "exit-codes",
+      "subagents",
+      "least-privilege"
+    ]
+  },
+  {
+    "id": "D7-005",
+    "domain": 7,
+    "objective": "D7.3",
+    "difficulty": 2,
+    "scenario": "A CI agent opens PRs with dependency updates and small fixes. To speed things up, the team configured a second reviewer agent to auto-approve the first agent's PRs when tests pass; the bot account has merge permission. A PR approved this way introduced a dependency with an incompatible license into the payments service. Audit asks you to demonstrate human accountability for generated code without slowing down trivial PRs in low-risk services.",
+    "question": "Which control preserves human ownership of generated code?",
+    "select": 1,
+    "options": {
+      "A": "Have the reviewer agent switch to a more capable model with a prompt that includes the company's full license policy.",
+      "B": "Branch protection requiring human CODEOWNER approval per area (bots can't approve) and required test and license checks.",
+      "C": "Keep auto-approval and add a quarterly human review of a random sample of PRs that have already been merged to main.",
+      "D": "Ban AI-generated pull requests in every service, low-risk ones included, until a written corporate AI policy is approved."
+    },
+    "answer": [
+      "B"
+    ],
+    "rationale": "Human accountability is guaranteed by a human approver who owns the area and whom the author (or another bot) cannot replace, plus objective gates (tests, licenses) as required checks. Because it works through each area's CODEOWNERS, low-risk services keep their own flow.",
+    "distractors": {
+      "A": "There is still no accountable human; an improved LLM reviewer is not an accountability control.",
+      "C": "It is detective and late: the change is already in production by the time it is reviewed.",
+      "D": "Over-restriction nobody asked for, and it also blocks trivial low-risk PRs."
+    },
+    "traps": {
+      "A": "trust-the-model",
+      "C": "detective-not-preventive",
+      "D": "violates-hard-constraint"
+    },
+    "refs": [
+      "https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners",
+      "https://code.claude.com/docs/en/github-actions"
+    ],
+    "tags": [
+      "accountability",
+      "codeowners",
+      "branch-protection",
+      "ai-generated-code"
+    ]
+  },
+  {
+    "id": "D7-006",
+    "domain": 7,
+    "objective": "D7.3",
+    "difficulty": 3,
+    "scenario": "Developers at a regulated fintech use Claude Code locally on a monorepo. The external auditor asks for per-change evidence of (1) which parts were AI-generated and (2) that a human accountable for that area accepted them. Current state: the shared .claude/settings.json has \"attribution\": {\"commit\": \"\", \"pr\": \"\"} 'so reviewers judge the code on its merits'; merges to main require 1 approval from any member of the organization.",
+    "question": "Which combination provides the evidence the auditor is asking for?",
+    "select": 1,
+    "options": {
+      "A": "Instruct Claude in CLAUDE.md to write an 'AI-generated' banner at the top of every file it modifies.",
+      "B": "Enable Claude Code's OpenTelemetry telemetry and use session logs as the sole source of evidence.",
+      "C": "Restore commit and PR attribution, and require area CODEOWNERS approval via branch protection.",
+      "D": "Ask each developer to sign a quarterly statement confirming that they review all AI-generated code."
+    },
+    "answer": [
+      "C"
+    ],
+    "rationale": "Attribution in commits/PRs links each change to its AI origin traceably in git; CODEOWNERS + branch protection proves, per change, that a human accountable for the area approved it, and required checks add objective evidence. Together they meet both requirements.",
+    "distractors": {
+      "A": "It depends on the model following an instruction, clutters the code, and proves no human approval.",
+      "B": "Useful as a complementary audit trail, but it does not show that an accountable area owner accepted each change.",
+      "D": "A blanket statement is neither per-change evidence nor a preventive control."
+    },
+    "traps": {
+      "A": "trust-the-model",
+      "B": "detective-not-preventive",
+      "D": "detective-not-preventive"
+    },
+    "refs": [
+      "https://code.claude.com/docs/en/settings",
+      "https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches"
+    ],
+    "tags": [
+      "accountability",
+      "attribution",
+      "codeowners",
+      "audit"
+    ]
+  }
+]

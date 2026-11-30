@@ -1,0 +1,348 @@
+[
+  {
+    "id": "D2-001",
+    "domain": 2,
+    "objective": "D2.1",
+    "difficulty": 2,
+    "scenario": "An insurer routes 2,000,000 messages/day from its app to one of 14 intents. Each call: ~1,500 input tokens (no meaningful shared prefix) and ~50 output tokens. Constraints: cost ≤ $1,000/day; accuracy ≥ 97% on its eval of 2,000 labeled messages; p95 < 1 s. Eval (effort low): Haiku 5.5 97.8%; Sonnet 5.5 98.6%; Opus 5.5 98.9%. Prices in USD/MTok (input/output): Haiku 5.5 0.10/0.50; Sonnet 5.5 2/10; Opus 5.5 4/20.",
+    "question": "Which configuration meets all binding constraints?",
+    "select": 1,
+    "options": {
+      "A": "Sonnet 5.5 at effort low, because its 98.6% leaves more headroom above the agreed quality threshold.",
+      "B": "Haiku 5.5 at effort low: about $350/day and 97.8% on the eval, within both cost and quality limits.",
+      "C": "Opus 5.5 at effort low, with prompt caching on the system prompt to get under the cost ceiling.",
+      "D": "Haiku 5.5 as a router, escalating the 30% of messages with the lowest router confidence to Opus 5.5."
+    },
+    "answer": [
+      "B"
+    ],
+    "rationale": "Haiku: 3,000 MTok of input × $0.10 = $300 + 100 MTok of output × $0.50 = $50 ≈ $350/day, and 97.8% ≥ 97%. It is the cheapest tier that meets quality, cost, and latency; the extra quality headroom of higher tiers is not a constraint.",
+    "distractors": {
+      "A": "Sonnet costs ≈ $6,000 + $1,000 = $7,000/day: it breaks the cost ceiling. More quality headroom is not a binding constraint.",
+      "C": "Opus costs ≈ $14,000/day and there is no large shared prefix to cache; caching does not bring it anywhere near the ceiling.",
+      "D": "600,000 Opus calls add ≈ $4,200/day; moreover, there is no evidence that escalation is needed: Haiku already passes the eval."
+    },
+    "traps": {
+      "A": "wrong-binding-constraint",
+      "C": "violates-hard-constraint",
+      "D": "over-engineering"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/about-claude/models/overview",
+      "https://platform.claude.com/docs/en/about-claude/pricing"
+    ],
+    "tags": [
+      "model-selection",
+      "token-economics",
+      "haiku"
+    ]
+  },
+  {
+    "id": "D2-002",
+    "domain": 2,
+    "objective": "D2.1",
+    "difficulty": 3,
+    "scenario": "A law firm processes ~300 M&A contracts every night (a batch job; nobody is waiting for the response) to detect change-of-control clauses with cross-effects between schedules. Quality floor agreed with the client: recall ≥ 90% on a 'hard set' of 120 contracts. The monthly budget is generous; the organization does not have ZDR and accepts 30-day retention. Eval sweep: Opus 5.5 effort high 79%, xhigh 81%, max 83%; Fable 5.2 effort high 93% (cost per contract ≈ 2.6× Opus at xhigh).",
+    "question": "Which model decision is correct?",
+    "select": 1,
+    "options": {
+      "A": "Opus 5.5 at effort max, because it is the best point in the sweep without paying for the higher tier.",
+      "B": "Sonnet 5.5 with 20 few-shot examples of difficult clauses, to cut cost and make up the quality gap.",
+      "C": "Opus 5.5 at effort xhigh, accepting 81% as the best cost-quality compromise available today.",
+      "D": "Fable 5.2 at effort high via Message Batches, the only option that meets the quality floor."
+    },
+    "answer": [
+      "D"
+    ],
+    "rationale": "The binding constraint is the recall floor (90%). Opus falls short at every effort level, and Anthropic's guidance is to start with Opus and move up to Fable when the eval at high effort falls short. Latency is not binding, so Batches (50% discount) reduces cost; the budget allows it, and the 30-day retention Fable requires is not an obstacle here.",
+    "distractors": {
+      "A": "83% is still below the agreed 90%: saving money does not make up for breaking the binding constraint.",
+      "B": "There is no evidence that Sonnet reaches the floor; dropping a tier lowers the capability ceiling, which is exactly what is failing.",
+      "C": "It unilaterally lowers an agreed requirement; if the floor is non-negotiable, this option fails it."
+    },
+    "traps": {
+      "A": "violates-hard-constraint",
+      "B": "wrong-binding-constraint",
+      "C": "violates-hard-constraint"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/about-claude/models/overview",
+      "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+    ],
+    "tags": [
+      "model-selection",
+      "fable",
+      "effort",
+      "batch"
+    ]
+  },
+  {
+    "id": "D2-003",
+    "domain": 2,
+    "objective": "D2.2",
+    "difficulty": 2,
+    "scenario": "An internal HR assistant serves a company with employees in Spain and Mexico. Only the Spanish policy is injected into context. Current system prompt: 'You are a helpful and friendly HR assistant. Answer employees' questions thoroughly.' Logs: (1) an employee in Madrid asks about paternity leave, and the response cites Mexican law with a number of days that is not in the policy; (2) 'What day is payroll paid?' gets a 600-word essay; (3) 'How much bonus did my coworker get?' gets an estimate.",
+    "question": "Which system prompt revision fixes the root cause without over-constraining?",
+    "select": 1,
+    "options": {
+      "A": "Add 'NEVER MAKE UP DATA AND NEVER DISCUSS OTHER PEOPLE' in all caps at the top of the prompt.",
+      "B": "Switch to Opus 5.5 at effort high so it reasons better about which labor law applies in each case.",
+      "C": "Define scope (Spanish policy in context only), short cited answers, and what to do if data is missing.",
+      "D": "Add 40 HR question-answer examples covering the most frequent questions from employees in both countries."
+    },
+    "answer": [
+      "C"
+    ],
+    "rationale": "All three failures are underspecification: the prompt lacks scope (which policy applies), format/audience (a brief answer with a source), and behavior under uncertainty or for third-party data (say it isn't available and route the request). The revision sets boundaries without absolute prohibitions.",
+    "distractors": {
+      "A": "Absolute all-caps prohibitions don't say what to do instead and tend to trigger refusals of legitimate requests; they don't fix format or scope either.",
+      "B": "The problem is not reasoning capability but a prompt that defines neither scope nor format; moving up a tier or raising effort costs more without fixing it.",
+      "D": "Many examples add tokens without establishing the general rule (scope, uncertainty); they also bring in Mexico, which is out of scope."
+    },
+    "traps": {
+      "A": "symptom-not-mechanism",
+      "B": "misdiagnosis",
+      "D": "over-engineering"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/overview"
+    ],
+    "tags": [
+      "system-prompt",
+      "under-specification",
+      "uncertainty"
+    ]
+  },
+  {
+    "id": "D2-004",
+    "domain": 2,
+    "objective": "D2.2",
+    "difficulty": 3,
+    "scenario": "After an incident in which the payroll assistant revealed another employee's salary (obtained from a tool 'get_payroll(employee_id)' that accepts any ID), the team added 25 absolute rules to the system prompt, including 'NEVER discuss salaries', 'NEVER mention amounts', and 'IF IN DOUBT, REFUSE'. The refusal rate rose from 2% to 19%. Recent refusals: 'What day is December payroll paid?' and 'How much is the pension plan contribution under the policy?'",
+    "question": "Which revision resolves the original incident and recovers the legitimate cases?",
+    "select": 1,
+    "options": {
+      "A": "Restate rules as scoped intent (no third-party pay; schedules and policy are fine); limit get_payroll to the caller.",
+      "B": "Keep the 25 absolute rules and add few-shot examples of allowed questions so the model learns the exceptions to each one.",
+      "C": "Remove every restriction added after the incident and trust that the current, more capable model won't repeat the leak.",
+      "D": "Move the 25 rules from the system prompt into every user turn so the model keeps them in mind when it writes a response."
+    },
+    "answer": [
+      "A"
+    ],
+    "rationale": "Over-constraint blocks legitimate cases because the rules don't explain the why. Rewriting each rule with its intent recovers the valid cases, and the real risk (access to other people's data) is closed with a deterministic control on the tool, not with more prohibitions in text.",
+    "distractors": {
+      "B": "It keeps the cause of the over-refusal and does not close the tool's access; it patches exceptions one by one.",
+      "C": "It leaves the original incident open: the tool still returns anyone's salary.",
+      "D": "Instructions in the user turn lose operator authority, can be spoofed, and are just as absolute."
+    },
+    "traps": {
+      "B": "symptom-not-mechanism",
+      "C": "trust-the-model",
+      "D": "misdiagnosis"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/overview"
+    ],
+    "tags": [
+      "over-constraint",
+      "refusals",
+      "least-privilege"
+    ]
+  },
+  {
+    "id": "D2-005",
+    "domain": 2,
+    "objective": "D2.3",
+    "difficulty": 2,
+    "scenario": "A pipeline extracts 9 fields from invoices into JSON for loading into an ERP. Model: Opus 5.5, effort medium; the prompt describes the fields and includes 3 examples. Telemetry across 10,000 invoices: 3.8% of responses don't parse (text before the JSON, trailing commas); 2.1% use 'invoiceDate' instead of 'invoice_date'; 0.4% have wrong values in well-formed fields.",
+    "question": "Which change fixes the dominant failure at the lowest token cost?",
+    "select": 1,
+    "options": {
+      "A": "Raise effort to high so the model double-checks the format before emitting its response.",
+      "B": "Expand to 15 few-shot examples that show the exact JSON with every one of the field names.",
+      "C": "Structured output: a JSON Schema in output_config.format with the 9 required fields.",
+      "D": "Append 'Think step by step, then return only the JSON' to the end of the user message."
+    },
+    "answer": [
+      "C"
+    ],
+    "rationale": "5.9% of the failures are format and field-name errors: structured output eliminates them by construction (valid JSON that conforms to the schema) without extra reasoning or example tokens. The 0.4% of wrong values is a separate problem to address afterward.",
+    "distractors": {
+      "A": "More effort increases tokens and latency and does not guarantee format; without a schema there is no prefill and no guarantee.",
+      "B": "It reduces errors but doesn't eliminate them, and it adds tokens to every call; few-shot is not a format guarantee.",
+      "D": "Prompted reasoning doesn't pin down the format and can add text outside the JSON, which is exactly the failure."
+    },
+    "traps": {
+      "A": "misdiagnosis",
+      "B": "symptom-not-mechanism",
+      "D": "trust-the-model"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+    ],
+    "tags": [
+      "structured-outputs",
+      "json-schema",
+      "technique-selection"
+    ]
+  },
+  {
+    "id": "D2-006",
+    "domain": 2,
+    "objective": "D2.3",
+    "difficulty": 3,
+    "scenario": "A bank classifies draft customer letters into 4 tones from its internal style guide ('warm-firm', 'neutral-formal', 'empathetic', 'urgent'). It already uses structured output (enum) with Sonnet 5.5. Zero-shot accuracy: 71%. Confusion matrix: 80% of the errors are 'warm-firm' ↔ 'neutral-formal', a distinction the guide describes with sample letters, not rules. Effort sweep: low 71%, high 73% (3× cost).",
+    "question": "Which technique addresses the observed failure at the lowest cost?",
+    "select": 1,
+    "options": {
+      "A": "Raise effort to max, since the trend from low to high shows that more reasoning improves the metric.",
+      "B": "Few-shot with contrastive 'warm-firm' / 'neutral-formal' pairs from the guide, in the cached prefix.",
+      "C": "Ask in the prompt for detailed reasoning, written out in the response before the final label.",
+      "D": "Switch to Fable 5.2 with the same zero-shot prompt, since the problem is the model's capability ceiling."
+    },
+    "answer": [
+      "B"
+    ],
+    "rationale": "The errors concentrate on a boundary defined by internal convention through examples: that is the use case for contrastive few-shot. The examples go in the stable prefix, so after the first call they are read from cache at 0.05× on Sonnet 5.5.",
+    "distractors": {
+      "A": "The sweep shows an almost flat curve (+2 points for 3× the cost): more effort does not supply the missing information.",
+      "C": "The model cannot reason its way to a convention it doesn't know; it also adds visible tokens and can trigger reasoning_extraction refusals.",
+      "D": "Changing tiers doesn't give the model the internal convention; it costs more without addressing the cause."
+    },
+    "traps": {
+      "A": "symptom-not-mechanism",
+      "C": "misdiagnosis",
+      "D": "over-engineering"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/overview",
+      "https://platform.claude.com/docs/en/build-with-claude/effort"
+    ],
+    "tags": [
+      "few-shot",
+      "effort",
+      "technique-selection"
+    ]
+  },
+  {
+    "id": "D2-007",
+    "domain": 2,
+    "objective": "D2.4",
+    "difficulty": 2,
+    "scenario": "A RAG support bot runs on Opus 5.5 ($4/MTok input; $0.20/MTok cache read) at 30,000 calls/day. Per-request composition (tokens): tools 9,000 (18 tools; 95% of requests use 2); system 3,000, which starts with 'Date and time: {datetime.now()}'; retrieved documents 24,000 (top-20 chunks); history 2,000; question 200. Retrieval: recall@5 = 93%, recall@8 = 98%, recall@20 = 98%. Telemetry: cache_read_input_tokens = 0 on 100% of requests, even though cache_control is set on the last system block.",
+    "question": "Which TWO changes reduce cost the most without losing relevant information?",
+    "select": 2,
+    "options": {
+      "A": "Switch to Haiku 5.5, because input dominates the bill and its per-token price is 40 times lower.",
+      "B": "Move the date and time from system into the user turn so tools and system hit the cache.",
+      "C": "Truncate the history to the user's last question, since it weighs less than the documents.",
+      "D": "Enable tool search with defer_loading on the 16 rarely used tools to remove their schemas.",
+      "E": "Reduce retrieval from top-20 to top-8 chunks, which preserves the measured 98% recall."
+    },
+    "answer": [
+      "B",
+      "E"
+    ],
+    "rationale": "B: the timestamp at the start of system invalidates the prefix; once fixed, 12,000 tokens × 30,000 = 360 MTok go from $1,440 to $72/day. E: recall@8 = recall@20, so dropping to top-8 (~9,600 tokens) saves ~14,400 × 30,000 = 432 MTok ≈ $1,728/day without losing measured information.",
+    "distractors": {
+      "A": "It changes the quality ceiling with no eval to back it up; it is a trade-off, not a cut 'without losing information', and it doesn't fix the broken cache.",
+      "C": "The history provides conversational context; cutting it loses information and saves little (2,000 tokens).",
+      "D": "At ~9,000 tokens of schemas you are below the threshold (~10K) where tool search pays off; once cached, tools cost 0.05× and the search step adds turns."
+    },
+    "traps": {
+      "A": "misdiagnosis",
+      "C": "violates-hard-constraint",
+      "D": "over-engineering"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/build-with-claude/prompt-caching",
+      "https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool"
+    ],
+    "tags": [
+      "prompt-caching",
+      "context-composition",
+      "retrieval-depth",
+      "token-economics"
+    ]
+  },
+  {
+    "id": "D2-008",
+    "domain": 2,
+    "objective": "D2.5",
+    "difficulty": 2,
+    "scenario": "A multi-tenant platform with 300 customers has a 3% cache hit rate. Prompt assembly code:\n\ntools = [TOOL_DEFS[n] for n in set(enabled_tools)]   # the same 12 tools for everyone\nsystem = [\n  {\"type\": \"text\", \"text\": TENANT_INSTRUCTIONS[tenant_id]},  # ~1,500 tok, different per customer\n  {\"type\": \"text\", \"text\": GLOBAL_POLICY_MANUAL},            # ~14,000 tok, the same for everyone\n]\nclient.messages.create(model=..., cache_control={\"type\": \"ephemeral\"}, tools=tools, system=system, messages=history)",
+    "question": "Which restructuring maximizes cache reuse?",
+    "select": 1,
+    "options": {
+      "A": "Sort the tools; put the global manual before the tenant block, add breakpoints after each, and auto-cache history.",
+      "B": "Switch the automatic cache to a 1-hour TTL so entries survive between requests coming from different customers.",
+      "C": "Add cache_control to every tool, every system block, and every history message so any repeated fragment is cached.",
+      "D": "Move the global manual to the end of the last user message so it sits right next to the customer's actual question."
+    },
+    "answer": [
+      "A"
+    ],
+    "rationale": "There are two invalidators: iterating over a set produces a non-deterministic tool order (position 0 of the prefix), and the per-tenant block comes before the shared manual, so no one shares a prefix. Ordering by stability (tools → global manual → tenant → history) with 3 breakpoints (≤ 4) lets all 300 tenants read the manual from cache.",
+    "distractors": {
+      "B": "The TTL does not fix a prefix that changes on every request; it only makes writes more expensive (2×).",
+      "C": "The maximum is 4 breakpoints (more returns a 400), and marking more blocks fixes neither the order nor the non-deterministic set.",
+      "D": "It puts stable content after variable content: the manual would no longer be a shared prefix and would be paid in full every time."
+    },
+    "traps": {
+      "B": "misdiagnosis",
+      "C": "violates-hard-constraint",
+      "D": "wrong-binding-constraint"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+    ],
+    "tags": [
+      "cache-breakpoints",
+      "silent-invalidators",
+      "multi-tenant"
+    ]
+  },
+  {
+    "id": "D2-009",
+    "domain": 2,
+    "objective": "D2.6",
+    "difficulty": 3,
+    "scenario": "An SRE agent on Opus 5.5 investigates incidents in 3-6-hour sessions with hundreds of tool calls. Each log read returns ~40,000 tokens that are used only in the step where they are read. Problems: (1) the session hits the context limit mid-investigation; (2) on each new incident, the agent retries runbooks that already failed for that service in previous incidents. Requirements: moderate per-step latency; the final root-cause synthesis must be accurate.",
+    "question": "Which combination of effort and context lifecycle management fits best?",
+    "select": 1,
+    "options": {
+      "A": "Compaction at 150K tokens and, when each incident closes, append the runbooks that failed for that service to the system prompt.",
+      "B": "Use the memory tool for everything: the agent saves every log to /memories and rereads it whenever later steps need it.",
+      "C": "Effort max on every step and max_tokens of 128K so the agent keeps all of the log detail throughout the session.",
+      "D": "Context editing (clear_tool_uses) for logs, the memory tool for failed runbooks, and effort medium, raised for the synthesis."
+    },
+    "answer": [
+      "D"
+    ],
+    "rationale": "The logs are bulky, single-use tool results: context editing prunes them within the session (a high threshold and batched clears limit the impact on caching). What must persist across incidents is inter-session state: the memory tool. Effort medium meets the latency requirement and is raised only where accuracy is required.",
+    "distractors": {
+      "A": "Compaction helps with the limit, but editing the system prompt on every incident invalidates the cache and is not a scalable memory mechanism.",
+      "B": "Memory is inter-session; dumping logs into /memories doesn't free the current window in a controlled way and multiplies reads.",
+      "C": "max_tokens caps output, it doesn't expand context; effort max on every step breaks the latency requirement and solves neither problem."
+    },
+    "traps": {
+      "A": "symptom-not-mechanism",
+      "B": "misdiagnosis",
+      "C": "violates-hard-constraint"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/build-with-claude/context-editing",
+      "https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool",
+      "https://platform.claude.com/docs/en/build-with-claude/compaction",
+      "https://platform.claude.com/docs/en/build-with-claude/effort"
+    ],
+    "tags": [
+      "context-editing",
+      "memory-tool",
+      "compaction",
+      "effort",
+      "long-running-agents"
+    ]
+  }
+]

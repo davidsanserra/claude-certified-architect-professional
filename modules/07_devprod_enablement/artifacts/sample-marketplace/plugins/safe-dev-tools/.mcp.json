@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "tracker": {
+      "type": "http",
+      "url": "https://tracker.internal.example.com/mcp",
+      "headers": {
+        "Authorization": "Bearer ${user_config.tracker_token}"
+      }
+    }
+  }
+}

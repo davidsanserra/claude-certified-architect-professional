@@ -1,0 +1,467 @@
+[
+  {
+    "id": "D4-001",
+    "domain": 4,
+    "objective": "D4.1",
+    "difficulty": 2,
+    "scenario": "An accounting reconciliation agent reviews bank statements and, when it detects a discrepancy, calls the post_journal_entry tool to record an adjusting entry and then explains what it did. The eval suite has 400 cases; an LLM judge compares the final explanation with a reference explanation, and the suite scores 96%. In production, audit finds duplicate entries after retries and entries posted to an already-closed fiscal period, even though the agent's final explanation in those cases was correct.",
+    "question": "Which coverage gap best explains why the suite did not detect these failures?",
+    "select": 1,
+    "options": {
+      "A": "The sample does not represent production: expand the suite to 2,000 cases drawn from last quarter's real statements, keeping the same judge on the final explanation to compare against the current 96%.",
+      "B": "The judge is not calibrated; measure its agreement (κ) with accountants on 50 cases before continuing to use it.",
+      "C": "Only the final answer is graded; the trajectory and end state (post_journal_entry calls, duplicates, accounting period) also need code-based checks.",
+      "D": "The per-case latency and cost dimensions are missing; they would have revealed the slow retries that cause the duplicates."
+    },
+    "answer": [
+      "C"
+    ],
+    "rationale": "The failure is in the actions (tool calls and their effects), not in the narration. A suite that grades only the final text cannot see duplicates or closed periods. The right grading target is the trajectory/end state, checked deterministically (how many entries were posted? in which period?).",
+    "distractors": {
+      "A": "More cases graded the same way still don't look at the actions; the problem is the grading target, not the size.",
+      "B": "Calibrating the judge improves the reliability of its verdict on the explanation, but the explanation was correct: the judge would be right and the failure would remain invisible.",
+      "D": "Latency might correlate with retries, but it doesn't detect an entry in a closed period or prove duplicates; it is an indirect indicator, not the missing coverage."
+    },
+    "traps": {
+      "A": "misdiagnosis",
+      "B": "misdiagnosis",
+      "D": "symptom-not-mechanism"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview.md"
+    ],
+    "tags": [
+      "coverage",
+      "trajectory-grading",
+      "end-state",
+      "agents"
+    ]
+  },
+  {
+    "id": "D4-002",
+    "domain": 4,
+    "objective": "D4.1",
+    "difficulty": 2,
+    "scenario": "A RAG assistant for the legal department answers questions about internal contracts. The suite measures (1) final-answer accuracy against a reference, using an LLM judge, and (2) retriever recall@5. After a chunking change, accuracy goes from 0.89 to 0.90 and recall@5 is unchanged. However, the attorneys report two problems: answers that cite a clause that doesn't say what the sentence claims, and a Procurement user who got the assistant to show excerpts from HR employment contracts that the user is not authorized to access.",
+    "question": "Which TWO additions to the suite cover the gaps revealed? (choose 2)",
+    "select": 2,
+    "options": {
+      "A": "A per-claim groundedness metric that verifies the cited clause supports the sentence it accompanies.",
+      "B": "Retriever p95 latency measured before and after the chunking change, reported as a separate column per case.",
+      "C": "Expand recall@5 to recall@20 so the retriever has more room to surface the correct clause, and gate on that metric.",
+      "D": "Security cases where unauthorized users request other departments' documents; grade what was retrieved and returned.",
+      "E": "A second judge that scores the legal writing style of each answer on a 1-to-10 scale, with the mean tracked per release."
+    },
+    "answer": [
+      "A",
+      "D"
+    ],
+    "rationale": "Citations that don't support the claim are a groundedness/faithfulness failure that an overall accuracy metric cannot see. The cross-department leak is a security failure (access control in retrieval) that requires adversarial cases and grading the retrieved/returned context, not just the answer.",
+    "distractors": {
+      "B": "Latency is not the dimension reported as a problem.",
+      "C": "Broader recall measures the retriever better but doesn't check that citations support the claim or detect improper access (it could even make the leak worse).",
+      "E": "Style is not the reported failure, and a holistic 1–10 scale adds a less reliable judge."
+    },
+    "traps": {
+      "B": "wrong-binding-constraint",
+      "C": "misdiagnosis",
+      "E": "over-engineering"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/build-with-claude/citations.md"
+    ],
+    "tags": [
+      "coverage",
+      "groundedness",
+      "security",
+      "rag"
+    ]
+  },
+  {
+    "id": "D4-003",
+    "domain": 4,
+    "objective": "D4.2",
+    "difficulty": 2,
+    "scenario": "A travel insurer uses Claude to read claims (invoices, tickets) and decide: pay automatically if the amount is < €300 and the policy covers it; otherwise, send it to human review. The team wants to decide whether to replace prompt v3 with v4. The product manager proposes the success criterion \"≥ 90% of responses rated helpful by an LLM judge.\" Business data: an improper payout costs €180 on average; an unnecessary human review costs €6.",
+    "question": "Which eval design is correctly derived from the business process for this decision?",
+    "select": 1,
+    "options": {
+      "A": "Keep the helpfulness judge, but give it a more detailed rubric and run three repetitions per case to reduce run-to-run noise.",
+      "B": "Real claims stratified by type and oversampled near €300, with code checks on the decision and amount, weighting each error by its cost.",
+      "C": "A public invoice-extraction benchmark that lets the team compare v3 and v4 on an industry-standard metric already used by other travel insurers.",
+      "D": "Fifty cases written by the team to cover every policy clause, each graded by hand by a panel of senior claims handlers."
+    },
+    "answer": [
+      "B"
+    ],
+    "rationale": "The decision is binary with asymmetric costs: the success criterion must come from the cost of an error (a false \"pay\" costs 30 times more than a false \"review\"). The output is closed (decision, amount), so it is graded with code. The sample must reflect the deployed distribution and stress the region where the decision is made (near the threshold).",
+    "distractors": {
+      "A": "\"Helpful\" is not tied to the business outcome; more reps don't fix a poorly chosen metric.",
+      "C": "A generic benchmark represents neither the distribution nor the rules of this policy.",
+      "D": "Hand-written cases skew toward the salient, not the frequent; and manual grading doesn't scale as a gate for a prompt change."
+    },
+    "traps": {
+      "A": "wrong-binding-constraint",
+      "C": "wrong-binding-constraint",
+      "D": "over-engineering"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence.md"
+    ],
+    "tags": [
+      "business-derived-eval",
+      "success-criteria",
+      "asymmetric-cost",
+      "code-graded"
+    ]
+  },
+  {
+    "id": "D4-004",
+    "domain": 4,
+    "objective": "D4.2",
+    "difficulty": 3,
+    "scenario": "An agent generates SQL migrations for 40 microservices and opens PRs. In production, 70% are trivial column changes, 25% are indexes, and 5% are migrations with data backfills, which caused the only two incidents this year. The current release gate: 30 cases chosen by the team (mostly complex backfills); an LLM judge reads the diff and scores \"quality\" from 1 to 10; a mean ≥ 7 is required.",
+    "question": "Which change to the release gate best covers the deployed distribution and the process risk?",
+    "select": 1,
+    "options": {
+      "A": "Keep the 30 cases and switch to a pairwise judge that compares the agent's diff with the human-written reference diff for the same migration.",
+      "B": "Generate 300 synthetic backfill cases with Claude to stress the risk tail, keep the 1–10 judge, and raise the required mean from 7 to 8.",
+      "C": "Replace the judge with a senior DBA's review of every gate case before each agent release, with written sign-off on each diff and its rollback plan.",
+      "D": "Production-proportion sample plus oversampled backfills; run each migration on an ephemeral DB (tests, rollback); fail on any backfill failure."
+    },
+    "answer": [
+      "D"
+    ],
+    "rationale": "The gate must reflect what gets deployed (real proportions) and protect the expensive tail (backfills) with fail-on-any aggregation on that slice. The grading target for an agent that acts on an environment is the end state: run the migration and check tests/rollback, reserving the judge for matters of taste.",
+    "distractors": {
+      "A": "A pairwise judge over 30 biased cases still doesn't cover the distribution and still grades the text of the diff, not its effect.",
+      "B": "Synthetic cases not anchored in real ones and a threshold on a holistic mean don't prevent a specific backfill from corrupting data.",
+      "C": "Full human review doesn't scale as a frequent gate and doesn't execute the migration; it is more expensive and less deterministic than an end-state check."
+    },
+    "traps": {
+      "A": "symptom-not-mechanism",
+      "B": "wrong-binding-constraint",
+      "C": "over-engineering"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview.md"
+    ],
+    "tags": [
+      "release-gate",
+      "distribution-sampling",
+      "fail-on-any",
+      "end-state"
+    ]
+  },
+  {
+    "id": "D4-005",
+    "domain": 4,
+    "objective": "D4.3",
+    "difficulty": 2,
+    "scenario": "To decide whether to replace the email assistant (outputs B, from claude-sonnet-5-5) with a candidate configuration (outputs A, from claude-opus-5-5), the team uses a pairwise judge: model claude-opus-5-5, A always in first position, prompt \"which answer is better and more complete?\", free-text output. On 20 cases blind-labeled by a human: agreement 10/20 (κ ≈ 0.17); swapping the order changes the verdict in 6/20; among consistent cases with a clearly longer answer, the longer one wins 8/8 (the human picks it in 3/9).",
+    "question": "Which judge redesign addresses the demonstrated biases before using it as a release gate?",
+    "select": 1,
+    "options": {
+      "A": "Evaluate both orders (disagreement = tie), use a rubric of verifiable criteria with length control and a judge other than A's generator, and recalibrate κ against humans.",
+      "B": "Replace the judge with the most capable model available using the same prompt, since greater capability reduces evaluation biases.",
+      "C": "Randomize the A/B order on every case and keep everything else the same; that neutralizes both position and length at once.",
+      "D": "Ask the judge to reason step by step before giving its verdict, and expand the human-labeled sample from 20 to 200 cases to estimate κ with a narrower confidence interval."
+    },
+    "answer": [
+      "A"
+    ],
+    "rationale": "There are three biases with three different fixes: position (6/20 flips → both orders and average), verbosity (longer wins 8/8 → atomic rubric and length control), and self-preference (judge = generator of A → another model/family or a panel). With κ ≈ 0.17, the judge must be recalibrated against humans before it decides anything.",
+    "distractors": {
+      "B": "A more capable judge with the same design keeps the fixed order and the prompt that rewards \"more complete,\" and may still share A's lineage.",
+      "C": "Randomizing spreads position bias out as noise, but does nothing about verbosity or self-preference.",
+      "D": "More cases give a better estimate of a bad κ; reasoning first doesn't fix a prompt that asks for \"more complete\" or the fixed order."
+    },
+    "traps": {
+      "B": "trust-the-model",
+      "C": "symptom-not-mechanism",
+      "D": "wrong-binding-constraint"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/build-with-claude/structured-outputs.md"
+    ],
+    "tags": [
+      "llm-as-judge",
+      "position-bias",
+      "verbosity-bias",
+      "self-preference",
+      "calibration"
+    ]
+  },
+  {
+    "id": "D4-006",
+    "domain": 4,
+    "objective": "D4.3",
+    "difficulty": 3,
+    "scenario": "The nightly eval for a meeting-minutes summarizer uses a pointwise judge. The judge model ID is read from a variable that the platform team updates to the newest model in the tier whenever one is released, and two different people have edited its prompt this quarter. Over three months, the mean score rises from 0.78 to 0.86 with no changes to the summarizer; a blind human review of 40 cases finds no change in quality.",
+    "question": "Which TWO actions fix the root cause? (choose 2)",
+    "select": 2,
+    "options": {
+      "A": "Raise the gate threshold from 0.80 to 0.86 so the gate absorbs the observed judge drift without changing the pipeline.",
+      "B": "Pin the exact judge model ID and version its prompt alongside the suite, changing them only deliberately.",
+      "C": "Average the scores of the current and previous judges to smooth the time series.",
+      "D": "Switch to pairwise evaluation against last month's summarizer outputs, so that any drift in the judge cancels out of each monthly comparison.",
+      "E": "Maintain a human-labeled calibration set; re-measure agreement on every judge or prompt change and block the change if it drops."
+    },
+    "answer": [
+      "B",
+      "E"
+    ],
+    "rationale": "This is judge drift: the measuring instrument changes (model and prompt), not the system being measured. It is fixed by pinning the judge (exact ID + versioned prompt) and validating every judge change against a human calibration set before accepting it.",
+    "distractors": {
+      "A": "Adjusting the threshold chases the drift instead of eliminating it; the next judge change will move it again.",
+      "C": "Blending two uncalibrated instruments produces a meaningless number.",
+      "D": "Pairwise comparison reduces the effect of a stable judge, but with a judge that changes between runs, comparisons over time remain non-comparable and nothing is validated against humans."
+    },
+    "traps": {
+      "A": "symptom-not-mechanism",
+      "C": "symptom-not-mechanism",
+      "D": "misdiagnosis"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/about-claude/models/overview.md"
+    ],
+    "tags": [
+      "judge-drift",
+      "pinning",
+      "calibration-set"
+    ]
+  },
+  {
+    "id": "D4-007",
+    "domain": 4,
+    "objective": "D4.4",
+    "difficulty": 2,
+    "scenario": "You need to compare the current prompt of a ticket classifier with a new one. Budget: 1,200 system runs in total. A pilot shows that in 20% of cases the label changes between repeated runs of the same case with the same configuration.",
+    "question": "Which design produces an interpretable comparison within budget?",
+    "select": 1,
+    "options": {
+      "A": "600 different cases for each prompt with one run per case, to maximize coverage of the distribution.",
+      "B": "1,200 runs of the new prompt on new cases, compared with the current prompt's historical accuracy.",
+      "C": "200 shared cases × 3 runs per prompt; paired per-case difference with a 95% bootstrap CI.",
+      "D": "40 shared cases × 15 runs per prompt, to estimate the run-to-run variance precisely."
+    },
+    "answer": [
+      "C"
+    ],
+    "rationale": "Pairing (same cases) removes between-case variance; repetitions estimate the run-to-run variance the pilot revealed; the CI of the paired difference tells you whether the effect exceeds the noise. 200 × 3 × 2 = 1,200 stays within budget and preserves case variety.",
+    "distractors": {
+      "A": "Different cases per arm mix case differences with prompt differences, and a single run cannot separate the effect from within-case variance.",
+      "B": "Comparing against a historical figure (other cases, another time, perhaps another served model) is not a controlled comparison.",
+      "D": "With 40 cases, uncertainty from the case sample dominates; 15 reps over-invest in within-case precision."
+    },
+    "traps": {
+      "A": "wrong-binding-constraint",
+      "B": "no-trade-off",
+      "D": "over-engineering"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence.md"
+    ],
+    "tags": [
+      "paired-comparison",
+      "repetitions",
+      "bootstrap",
+      "budget"
+    ]
+  },
+  {
+    "id": "D4-008",
+    "domain": 4,
+    "objective": "D4.4",
+    "difficulty": 3,
+    "scenario": "Result of a paired experiment (120 cases × 2 repetitions per configuration): current prompt 0.826, new prompt 0.842. 95% paired-bootstrap CI of the difference (new − current): [−0.004, +0.036]. The business adopts a prompt change only if it improves results by at least 3 points.",
+    "question": "What is the correct conclusion and next step?",
+    "select": 1,
+    "options": {
+      "A": "Adopt the new prompt: its mean is higher and most of the confidence interval lies above zero.",
+      "B": "Neither an improvement nor +3 points can be ruled in or out; if the decision warrants it, add paired reps or cases until the CI resolves.",
+      "C": "Discard the new prompt: the interval includes zero, which shows that the prompt change has no effect.",
+      "D": "Run the new prompt on 120 additional new cases to get more data, and compare the resulting mean with the current prompt's mean already measured in the experiment."
+    },
+    "answer": [
+      "B"
+    ],
+    "rationale": "The CI crosses 0, so the improvement is inconclusive; but it also includes values ≥ 0.03, so the business threshold cannot be ruled out either. The action is to increase the power of the same paired design (reps first, they're cheap) or accept that the experiment cannot answer the question.",
+    "distractors": {
+      "A": "\"Mostly positive\" is not significant, and even if it were, the business requires ≥ 3 points, which has not been shown.",
+      "C": "Absence of evidence is not evidence of absence: the CI is compatible with improvements of up to 3.6 points.",
+      "D": "It breaks the pairing and mixes case differences with prompt differences."
+    },
+    "traps": {
+      "A": "violates-hard-constraint",
+      "C": "misdiagnosis",
+      "D": "symptom-not-mechanism"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence.md"
+    ],
+    "tags": [
+      "confidence-interval",
+      "significance",
+      "minimum-effect",
+      "power"
+    ]
+  },
+  {
+    "id": "D4-009",
+    "domain": 4,
+    "objective": "D4.5",
+    "difficulty": 2,
+    "scenario": "HR assistant with RAG over the collective bargaining agreement (claude-opus-5-5). Its system prompt already says: \"Answer only with information from the retrieved documents and cite [doc §n].\" Trace of a case flagged as incorrect:\nretrieval → [CBA-2026 §31, score 0.88: \"Marriage leave: 15 calendar days\"], [CBA-2026 §32, score 0.71: \"Moving leave: 1 day\"]\ntool_calls → none\nanswer → \"You are entitled to 20 calendar days of marriage leave [CBA-2026 §31].\"",
+    "question": "What is the root cause and the appropriate corrective action?",
+    "select": 1,
+    "options": {
+      "A": "Retrieval: raise top_k and add a reranker so that the model receives more context from the agreement on every query.",
+      "B": "Prompt: add an instruction to the system prompt to answer exclusively with data from the collective bargaining agreement.",
+      "C": "Model: move to a higher tier, because the current model misreads legal texts with figures and deadlines, as the error in the leave days shows.",
+      "D": "Ungrounded generation: the right figure was in the cited chunk; verify in code that it appears in the excerpt and track groundedness."
+    },
+    "answer": [
+      "D"
+    ],
+    "rationale": "The correct chunk was retrieved with a high score and the answer even cites it, yet it states a different figure: this is a faithfulness failure in generation. The fix is about grounding (verified verbatim citation, deterministic check of the figure in the excerpt, groundedness metric), not retrieval or the prompt.",
+    "distractors": {
+      "A": "Retrieval worked; more context doesn't fix the model contradicting the excerpt it already had.",
+      "B": "The instruction already exists; repeating it is not a control and does not detect the discrepancy.",
+      "C": "Without a replay showing that another tier gets it right consistently, blaming the model is speculative; and the grounding control is needed regardless."
+    },
+    "traps": {
+      "A": "misdiagnosis",
+      "B": "trust-the-model",
+      "C": "misdiagnosis"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/build-with-claude/citations.md"
+    ],
+    "tags": [
+      "root-cause",
+      "hallucination",
+      "groundedness",
+      "traces"
+    ]
+  },
+  {
+    "id": "D4-010",
+    "domain": 4,
+    "objective": "D4.5",
+    "difficulty": 3,
+    "scenario": "An operations agent generates the monthly incident report. Trace of the failed case:\ntool_call get_incidents(month=2026-10) → HTTP 429 from the backend\ntool wrapper → catches the exception and returns \"[]\" as the tool_result (is_error absent)\nfinal answer → \"No incidents were recorded in October.\"\nReplay of the same case at effort xhigh: same answer in 3/3 trials. The backend recorded 14 incidents that month.",
+    "question": "What is the root cause and the appropriate fix?",
+    "select": 1,
+    "options": {
+      "A": "Harness-masked tool error: return failures with is_error, retry 429s with backoff, split empty list from error in the contract, add failure evals.",
+      "B": "Model hallucination: add \"never claim there are no incidents without evidence\" to the system prompt and score every report with a groundedness judge.",
+      "C": "Wrong model for the task: raise effort to max so that the agent learns to treat empty lists as suspicious and double-checks its result.",
+      "D": "Stale retrieval: the incident index does not yet contain October; schedule a daily reindex from the backend and alert on stale partitions."
+    },
+    "answer": [
+      "A"
+    ],
+    "rationale": "To the model, \"[]\" is valid evidence of \"no incidents\": its conclusion is consistent with what it received. The cause is the wrapper that turns an error into an empty result. It is fixed in the harness and in the tool contract, and covered with failure cases in the eval. The replay at higher effort confirms it is not a model problem.",
+    "distractors": {
+      "B": "There is no contradiction with the context received; an instruction cannot distinguish a real empty result from one fabricated by the wrapper.",
+      "C": "The replay at xhigh fails 3/3: more effort doesn't change a misleading input.",
+      "D": "No retrieval index is involved; the tool failed with a 429 before returning any data."
+    },
+    "traps": {
+      "B": "trust-the-model",
+      "C": "misdiagnosis",
+      "D": "misdiagnosis"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview.md",
+      "https://platform.claude.com/docs/en/api/errors.md"
+    ],
+    "tags": [
+      "root-cause",
+      "tool-error",
+      "is_error",
+      "harness"
+    ]
+  },
+  {
+    "id": "D4-011",
+    "domain": 4,
+    "objective": "D4.6",
+    "difficulty": 2,
+    "scenario": "Weekly telemetry (mean per request) for an interactive assistant on claude-opus-5-5, effort medium, stable prefix of ~12,000 tokens with cache_control at the end of the system prompt:\nW41 · input 1,620 · cache_write 1,250 · cache_read 10,780 · output 910 · cost $0.033 · TTFT p50 1.9 s · quality 0.91\nW42 · input 1,610 · cache_write 12,050 · cache_read 240 · output 905 · cost $0.085 · TTFT p50 3.4 s · quality 0.91\nW42 changelog: \"Added the line Current date and time: {now} at the start of the system prompt. Tools are built from a dict and sent in alphabetical order per request.\"",
+    "question": "Which change should be applied first?",
+    "select": 1,
+    "options": {
+      "A": "Lower effort to low to recover the previous TTFT and offset the increase in cost per request.",
+      "B": "Move the route to claude-sonnet-5-5, whose per-token price is lower, to bring cost back to W41 levels.",
+      "C": "Move the date/time into the user message, after the cached prefix, send the tools in a fixed order, and verify cache_read.",
+      "D": "Switch cache_control to a 1-hour TTL so the cached prefix survives between more widely spaced requests and the share of cache reads increases."
+    },
+    "answer": [
+      "C"
+    ],
+    "rationale": "The hit rate drops from ~79% to ~2% and cache_write ≈ the whole prefix: something dynamic invalidates the prefix on every request (the timestamp at the start; a non-deterministic tool order would too). Fixing it is a lever with no quality cost that brings cost and TTFT back to W41 levels. Effort or tier changes are trade-offs and come later.",
+    "distractors": {
+      "A": "Trades quality for cost without touching the cause; the prefix would still be written in full every time.",
+      "B": "Switching models is the riskiest lever and leaves the cache-breaker in place.",
+      "D": "The TTL doesn't help if the prefix changes on every request: there is never a reusable entry to expire."
+    },
+    "traps": {
+      "A": "symptom-not-mechanism",
+      "B": "wrong-binding-constraint",
+      "D": "misdiagnosis"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/build-with-claude/prompt-caching.md",
+      "https://platform.claude.com/docs/en/build-with-claude/cache-diagnostics.md"
+    ],
+    "tags": [
+      "cache-hit-rate",
+      "telemetry",
+      "cost",
+      "ttft"
+    ]
+  },
+  {
+    "id": "D4-012",
+    "domain": 4,
+    "objective": "D4.7",
+    "difficulty": 3,
+    "scenario": "Sep 15, 2026. Notice: claude-sonnet-4-5-20250929 will be retired on Nov 30, 2026 (recommended replacement: claude-sonnet-5-5). Routes:\nR1 email classifier on claude-sonnet-4-5-20250929, JSON forced via prefill of the assistant turn. Regression with claude-sonnet-5-5: unchanged code → 100% HTTP 400; with output_config.format and effort low → accuracy 0.946 ± 0.015 (baseline 0.934 ± 0.016), p95 2.1 s, lower cost.\nR2 claims analyst on claude-opus-5 with thinking disabled, no effort. With claude-opus-5-5: unchanged code → 100% HTTP 400; after adjustments, the ref-match metric drops from 0.88 to 0.85, but the rubric rises to 0.91 and a human sample to 0.92. 70% of the ref-match references were generated by claude-opus-5. claude-opus-5 has no retirement date.",
+    "question": "Which migration plan is correct?",
+    "select": 1,
+    "options": {
+      "A": "Migrate R1 and R2 together by changing only the model ID in the config, since Anthropic recommends the 5.5 models as the replacement for both and a single regression round then suffices.",
+      "B": "R1: migrate before Nov 30 with output_config.format, explicit effort, a pinned ID, and a canary. R2: pin claude-opus-5; migrate after re-baselining without Opus 5 references.",
+      "C": "Defer both routes until the R2 eval is fixed, since R1 shows no statistically significant improvement.",
+      "D": "Migrate R2 first for the cost savings and keep R1 on the current model with automatic retries on 404 errors after the retirement."
+    },
+    "answer": [
+      "B"
+    ],
+    "rationale": "R1 has the binding constraint (retirement date) and a blocking change (prefill → 400): it is migrated with the request adjustments and explicit effort; a significant improvement is not required, non-inferiority is enough. R2 has no date: pin the current version and re-baseline, because ref-match against the outgoing model's outputs rewards imitating it and contradicts the rubric and humans.",
+    "distractors": {
+      "A": "Changing only the ID produces 400s on both routes (prefill; thinking disabled) and ignores the change in default effort.",
+      "C": "R1 cannot be deferred past the retirement date; non-inferiority is sufficient to migrate.",
+      "D": "After retirement, requests always fail: retrying recovers nothing; it also prioritizes savings over the binding date."
+    },
+    "traps": {
+      "A": "no-trade-off",
+      "C": "violates-hard-constraint",
+      "D": "wrong-binding-constraint"
+    },
+    "refs": [
+      "https://platform.claude.com/docs/en/about-claude/models/migration-guide.md",
+      "https://platform.claude.com/docs/en/about-claude/models/overview.md",
+      "https://platform.claude.com/docs/en/build-with-claude/effort.md"
+    ],
+    "tags": [
+      "model-migration",
+      "deprecation",
+      "pinning",
+      "re-baseline",
+      "effort-default"
+    ]
+  }
+]

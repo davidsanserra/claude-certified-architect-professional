@@ -1,0 +1,29 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python tools/quiz.py:*)",
+      "Bash(python3 tools/quiz.py:*)",
+      "Bash(python tools/make_plan.py:*)",
+      "Bash(python3 tools/make_plan.py:*)",
+      "Bash(python tools/build_studio.py)",
+      "Bash(python3 tools/build_studio.py)",
+      "Bash(python tools/studio.py:*)",
+      "Bash(python3 tools/studio.py:*)",
+      "Edit(my/**)",
+      "Write(my/**)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && (python3 tools/quiz.py brief 2>/dev/null || python tools/quiz.py brief)",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  }
+}

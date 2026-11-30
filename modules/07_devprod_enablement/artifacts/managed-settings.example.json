@@ -1,0 +1,40 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(git push --force *)",
+      "Bash(curl *)",
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./secrets/**)"
+    ],
+    "disableBypassPermissionsMode": "disable"
+  },
+  "allowManagedPermissionRulesOnly": false,
+  "strictKnownMarketplaces": [
+    { "source": "github", "repo": "acme-corp/claude-marketplace" },
+    { "source": "skills-dir" }
+  ],
+  "extraKnownMarketplaces": {
+    "acme-internal": {
+      "source": { "source": "github", "repo": "acme-corp/claude-marketplace" },
+      "autoUpdate": true
+    }
+  },
+  "enabledPlugins": {
+    "safe-dev-tools@acme-internal": true
+  },
+  "disableSideloadFlags": true,
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": true,
+    "allowUnsandboxedCommands": false,
+    "network": {
+      "allowedDomains": [
+        "registry.npmjs.org",
+        "github.com"
+      ],
+      "allowManagedDomainsOnly": true
+    }
+  },
+  "cleanupPeriodDays": 30
+}

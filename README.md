@@ -2,7 +2,7 @@
 
 **Free, unofficial study guide and practice app for Anthropic's Claude Certified Architect – Professional exam (CCAR-P).** It includes 70 original scenario-based practice questions, 140 decision-rule flashcards, timed mock exams, hands-on labs against the Claude API, and an adaptive study plan built from your exam date.
 
-[![Open the Study Studio](https://img.shields.io/badge/Study%20Studio-open%20the%20app-c2410c?style=for-the-badge)](https://davidsanserra.github.io/claude-certified-architect-professional/)
+[![Open the Study Studio](https://img.shields.io/badge/Study%20Studio-open%20the%20app-c2410c?style=for-the-badge)](https://levantelabs.github.io/claude-certified-architect-professional/)
 
 [![License: CC BY-NC-ND 4.0](https://img.shields.io/badge/license-CC%20BY--NC--ND%204.0-lightgrey)](LICENSE)
 ![Works offline](https://img.shields.io/badge/app-installable%20%C2%B7%20works%20offline-2f7d4f)
@@ -12,11 +12,11 @@
 
 ## Start studying in one minute
 
-- **In your browser or on your phone:** open the **[Study Studio](https://davidsanserra.github.io/claude-certified-architect-professional/)**. Set your exam date, take the 14-question diagnostic, and follow the daily plan. Install it (*Install app*, or Safari → Share → *Add to Home Screen*) and it works offline.
+- **In your browser or on your phone:** open the **[Study Studio](https://levantelabs.github.io/claude-certified-architect-professional/)**. Set your exam date, take the 14-question diagnostic, and follow the daily plan. Install it (*Install app*, or Safari → Share → *Add to Home Screen*) and it works offline.
 - **With Claude Code as your coach:** download or clone this repo, open it in Claude Code and say hi. Claude asks your language, exam date and hours, runs the diagnostic, tells you whether your date is realistic, and coaches you every day. Ask for **"make my app"** and it publishes your own private Study Studio to your Claude account, with your plan and progress already in it.
 
 ```bash
-git clone https://github.com/davidsanserra/claude-certified-architect-professional.git
+git clone https://github.com/levantelabs/claude-certified-architect-professional.git
 ```
 
 ## What's inside
@@ -100,7 +100,7 @@ python tools/quiz.py stats
 
 ## Study Studio
 
-**Open it: [davidsanserra.github.io/claude-certified-architect-professional](https://davidsanserra.github.io/claude-certified-architect-professional/)**
+**Open it: [levantelabs.github.io/claude-certified-architect-professional](https://levantelabs.github.io/claude-certified-architect-professional/)**
 
 The Study Studio is an interactive web app. Set your exam date and it builds an adaptive day-by-day plan. It combines spaced-repetition flashcards, 25-minute interleaved sprints, scenario drills with confidence rating and trap analysis, a timed weighted mock exam, and a progress dashboard. It is built from `question_bank/` and `flashcards/` by running `python tools/build_studio.py`.
 
@@ -154,6 +154,6 @@ The labs use the official `anthropic` SDK with `claude-opus-5-5` by default (Son
 
 Licensed under [CC BY-NC-ND 4.0](LICENSE): you can download it, study with it and share it unchanged with credit. Commercial use and distributing modified versions are not allowed. This repository does not accept pull requests; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-**Questions or feedback?** Use [Discussions](https://github.com/davidsanserra/claude-certified-architect-professional/discussions): ask about a question, report an error, or share how your exam went.
+**Questions or feedback?** Use [Discussions](https://github.com/levantelabs/claude-certified-architect-professional/discussions): ask about a question, report an error, or share how your exam went.
 
 *Claude and Claude Certified Architect are trademarks of Anthropic. This project is independent and unofficial.*
